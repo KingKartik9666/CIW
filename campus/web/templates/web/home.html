@@ -1,0 +1,13 @@
+{% extends "web/base.html" %}
+{% block title %}Your screens{% endblock %}
+{% block content %}
+<h1>Your screens</h1>
+<section x-data="home">
+  {% include "web/states.html" with loading="Loading your screens" empty="There is no screen for your role in this build yet." %}
+  <ul x-show="state === 'ready'" x-cloak>
+    <template x-for="screen in screens" :key="screen.url">
+      <li><a :href="screen.url" x-text="screen.title"></a></li>
+    </template>
+  </ul>
+</section>
+{% endblock %}

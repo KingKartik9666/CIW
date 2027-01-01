@@ -1,0 +1,110 @@
+{% extends "web/base.html" %}
+{% load static %}
+{% block title %}My timetable{% endblock %}
+{% block screen_script %}<script src="{% static 'web/screens/teacher-timetable.js' %}" defer></script>{% endblock %}
+{% block content %}
+<section x-data="teacherTimetable" @load-error-reported="show()">
+  <h1>My timetable</h1>
+  <form @submit.prevent="show()">
+    <label>Term
+      <input name="term" x-model="term">
+    </label>
+    <button type="submit" :disabled="state === 'loading'">Show</button>
+  </form>
+
+  {% include "web/states.html" with loading="Loading your timetable and teaching load" %}
+
+  <div x-show="state === 'ready'" x-cloak>
+    <h2>Timetable</h2>
+    <p x-show="version === null">No published timetable yet</p>
+    <p x-show="version !== null && meetings.length === 0">You have no classes in the published timetable.</p>
+    <template x-if="meetings.length > 0">
+      <div>
+        <p x-text="versionName()"></p>
+        <div class="scroll-x">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Period</th>
+                <template x-for="day in days()" :key="day">
+                  <th scope="col" x-text="dayName(day)"></th>
+                </template>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-for="period in periods()" :key="period">
+                <tr>
+                  <th scope="row" x-text="periodName(period)"></th>
+                  <template x-for="day in days()" :key="day">
+                    <td>
+                      <template x-for="meeting in cell(day, period)" :key="meeting.id">
+                        <span class="meeting">
+                          <strong x-text="meeting.course_name"></strong><br>
+                          <span x-text="meeting.section_name"></span>,
+                          <span x-text="groupName(meeting.lab_group)"></span><br>
+                          <span x-text="meeting.room_name"></span>
+                        </span>
+                      </template>
+                    </td>
+                  </template>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </template>
+
+    <h2>Teaching load</h2>
+    <p x-show="teacher === null">No teaching load is recorded for you in this term.</p>
+    <template x-if="teacher !== null">
+      <div>
+        <table>
+          <tbody>
+            <tr><th scope="row">Teaching hours</th><td x-text="teacher.teaching_hours"></td></tr>
+            <tr><th scope="row">Other duties</th><td x-text="teacher.other_duties"></td></tr>
+            <tr><th scope="row">Total</th><td x-text="teacher.total"></td></tr>
+            <tr><th scope="row">Weekly limit</th><td x-text="teacher.weekly_limit ?? 'No limit approved'"></td></tr>
+            <tr><th scope="row">Free hours</th><td x-text="teacher.free_hours ?? '-'"></td></tr>
+          </tbody>
+        </table>
+        <p x-show="teacher.above_limit">Above the weekly limit.</p>
+        <p x-show="teacher.exception_until" x-text="'Approved exception until ' + teacher.exception_until"></p>
+        <div class="scroll-x">
+          <table>
+            <thead>
+              <tr><th scope="col">Course</th><th scope="col">Group</th><th scope="col">Hours</th></tr>
+            </thead>
+            <tbody>
+              <template x-for="line in teacher.assignments" :key="line.assignment_id">
+                <tr>
+                  <td x-text="line.course_name"></td>
+                  <td x-text="groupName(line.group_label)"></td>
+                  <td x-text="line.hours"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+        <h3>Your reports this term</h3>
+        <p x-show="reports.length === 0">You have sent no report for this term.</p>
+        <ul>
+          <template x-for="report in reports" :key="report.id">
+            <li><span x-text="reportTime(report)"></span>: <span x-text="report.note"></span></li>
+          </template>
+        </ul>
+      </div>
+    </template>
+
+    <h2>Report a load error</h2>
+    <form x-data="loadErrorReport" @submit.prevent="submit(term)">
+      <label>What is wrong in your load for this term?
+        <textarea name="note" rows="3" x-model="note"></textarea>
+      </label>
+      <p x-show="error" x-cloak role="alert" class="error" x-text="error"></p>
+      <p x-show="done" x-cloak x-text="done"></p>
+      <button type="submit" :aria-busy="sending" :disabled="sending">Send report</button>
+    </form>
+  </div>
+</section>
+{% endblock %}

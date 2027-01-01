@@ -1,0 +1,259 @@
+/* Campus Intelligence website: the few rules Pico CSS does not give (campus/web/CLAUDE.md). */
+
+/* Alpine.js removes x-cloak when it starts, so no state shows before the data has come. */
+[x-cloak] {
+  display: none !important;
+}
+
+/* An error message from the API. */
+.error {
+  color: var(--pico-del-color);
+}
+
+/* A wide table, such as a timetable grid, scrolls sideways on a phone (390 px). */
+.scroll-x {
+  overflow-x: auto;
+}
+
+.scroll-x table {
+  min-width: 44rem;
+}
+
+/* One meeting inside a timetable cell. */
+.meeting {
+  display: block;
+  margin-bottom: 0.5rem;
+}
+
+/* Guardian, student and applicant pages (PC7): put class="plain" on the page's content.
+   Larger text and more room between lines and blocks; controls take the larger text too,
+   where Pico gives them 1rem. */
+.plain {
+  font-size: 1.25em;
+  line-height: 1.7;
+  --pico-typography-spacing-vertical: 1.5rem;
+  /* Pico's own room inside fields and buttons, not the compact one of the look below. */
+  --pico-form-element-spacing-vertical: 0.75rem;
+  --pico-form-element-spacing-horizontal: 1rem;
+}
+
+.plain button,
+.plain input,
+.plain select,
+.plain textarea {
+  font-size: inherit;
+}
+
+/* --- The look (owner, 30 Dec 2026, K-93): Pico's light theme in maroon. ------------------- */
+
+/* base.html sets data-theme="light", so a phone in dark mode gets these colours too. Pico's
+   other primary colours (borders, underlines, field focus, checkboxes) follow from these. */
+:root[data-theme="light"] {
+  --pico-primary: #7b1e2e;
+  --pico-primary-background: #7b1e2e;
+  --pico-primary-underline: rgba(123, 30, 46, 0.5);
+  --pico-primary-hover: #5f1622;
+  --pico-primary-hover-background: #5f1622;
+  --pico-primary-focus: rgba(123, 30, 46, 0.5);
+  --pico-primary-inverse: #fff;
+  --pico-text-selection-color: rgba(123, 30, 46, 0.2);
+  --pico-muted-border-color: #e4e1dc;
+  /* Fields and buttons a little more compact than Pico's 0.75rem 1rem. */
+  --pico-form-element-spacing-vertical: 0.5rem;
+  --pico-form-element-spacing-horizontal: 0.75rem;
+}
+
+/* A light warm grey page; the content sits on white cards. */
+html {
+  background-color: #f4f3f1;
+}
+
+/* The top bar: a full-width maroon band with white text. The site name is on the left, the
+   person's name and Sign out on the right; on a phone the right part wraps below. */
+body > header {
+  max-width: none;
+  padding: 0 1.5rem;
+  background-color: var(--pico-primary-background);
+  --pico-color: #fff;
+  --pico-primary-focus: rgba(255, 255, 255, 0.6);
+  --pico-nav-element-spacing-vertical: 0.5rem;
+}
+
+body > header nav,
+body > header ul {
+  flex-wrap: wrap;
+}
+
+body > header a {
+  color: #fff;
+  text-decoration-color: currentColor;
+}
+
+/* Sign out: a white outline button that fills white, with maroon words, on hover and focus. */
+body > header [type="button"] {
+  --pico-background-color: transparent;
+  --pico-border-color: rgba(255, 255, 255, 0.7);
+  --pico-color: #fff;
+}
+
+body > header [type="button"]:is(:hover, :active, :focus) {
+  --pico-background-color: #fff;
+  --pico-border-color: #fff;
+  --pico-color: var(--pico-primary-background);
+}
+
+/* The page heading sits above the cards, a little smaller than Pico's 2rem. The headings in
+   the cards step down from it (Pico makes h2 as large as 1.75rem), in em so that plain pages
+   (PC7) scale them with their larger text. */
+main h1 {
+  --pico-font-size: 1.75rem;
+}
+
+main h2 {
+  --pico-font-size: 1.375em;
+}
+
+main h3 {
+  --pico-font-size: 1.175em;
+}
+
+main h4 {
+  --pico-font-size: 1.05em;
+}
+
+/* Pico draws every article as a card. Inside a card an article is a part of it, not a second
+   card: no box, and a line between one article and the next. */
+main article {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+main article ~ article {
+  padding-top: 1rem;
+  border-top: 1px solid var(--pico-muted-border-color);
+}
+
+/* Pico pulls an article's header out over the article's padding (negative side and top
+   margins). Such an article has none, so its header keeps to it (browser run 2, B05). */
+main article > header {
+  margin-top: 0;
+  margin-inline: 0;
+}
+
+/* A card: each block of a page's part (its forms, groups, articles and disclosures), or, on a
+   page whose heading stands alone (home, sign-in), each block after the heading. The bottom
+   padding is small because the last line inside keeps Pico's 1rem margin below it. */
+main > section > :is(form, div, article, details),
+main > h1 ~ :is(form, section) {
+  margin: 0 0 1.25rem;
+  padding: 1.25rem 1rem 0.25rem;
+  border: 1px solid var(--pico-muted-border-color);
+  border-radius: 8px;
+  background-color: #fff;
+  box-shadow: none;
+}
+
+/* A closed disclosure ends with its summary line, which has no margin below it. */
+main > section > details:not([open]) {
+  padding-bottom: 1.25rem;
+}
+
+/* From 576 px main has room on its sides: a card reaches into it as far as its padding, so what
+   is inside keeps main's width (CI-S3, CI-S4 and CI-S5 lay out their columns for that width).
+   Below 576 px main has only its own 1rem padding beside it, so a card stays inside. */
+@media (min-width: 576px) {
+  main > section > :is(form, div, article, details),
+  main > h1 ~ :is(form, section) {
+    margin-inline: -1.5rem;
+    padding-inline: 1.5rem;
+  }
+}
+
+/* The sign-in page (browser run 2, B11): its heading and its card share one narrow block in
+   the middle, and the card keeps to that block, so the heading sits on the card's edge. A
+   class outweighs the card rule's three element selectors at every width. */
+.sign-in {
+  max-width: 28rem;
+  margin-inline: auto;
+}
+
+.sign-in > form {
+  margin-inline: 0;
+}
+
+/* Buttons take the width of their words; Pico makes a submit button full width. */
+button[type="submit"] {
+  width: auto;
+}
+
+/* A secondary button (class "secondary" or "outline", which Pico's classless build does not
+   style): a maroon outline; Pico fills it maroon on hover and focus like any button. */
+button:is(.secondary, .outline) {
+  --pico-background-color: transparent;
+  --pico-color: var(--pico-primary);
+}
+
+/* Tables: slightly smaller text, compact rows, a light grey header row and a quiet zebra
+   (browser run 2, B11: #f3f1ed on white is about 1.13 to 1; #faf9f7 was hardly visible). */
+table {
+  font-size: 0.95em;
+}
+
+th,
+td {
+  padding: 0.4rem 0.75rem;
+}
+
+thead th {
+  --pico-border-width: 1px;
+  background-color: #f4f3f1;
+}
+
+tbody tr:nth-of-type(even) > * {
+  background-color: #f3f1ed;
+}
+
+/* CI-S3's three tables (browser run 2, B02; ruling K-111): a column a third of the page wide
+   cannot hold a row's cells side by side, so each row is a block of "label: value" lines, the
+   label being the cell's data-label (its column's header). The same at every width: at 768 px
+   two columns still share a row and are narrower than at 1440. The header row is hidden from
+   sight only; screen readers still find it. Blocks may lose their table roles in a browser,
+   so the template names each part's role. */
+.labelled-rows,
+.labelled-rows tbody,
+.labelled-rows tr,
+.labelled-rows td {
+  display: block;
+}
+
+.labelled-rows thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A line under each row; none under each value. */
+.labelled-rows tr {
+  border-bottom: 1px solid var(--pico-muted-border-color);
+}
+
+.labelled-rows td {
+  padding: 0.2rem 0.75rem;
+  border: 0;
+}
+
+.labelled-rows td::before {
+  content: attr(data-label) ": ";
+  font-weight: 600;
+}
+
+/* One small muted line under the page. */
+body > footer {
+  color: var(--pico-muted-color);
+  font-size: 0.875rem;
+}

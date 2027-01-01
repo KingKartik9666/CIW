@@ -1,0 +1,185 @@
+{% extends "web/base.html" %}
+{% load static %}
+{% block title %}Admissions board{% endblock %}
+{% block screen_script %}<script src="{% static 'web/screens/admissions-officer-board.js' %}" defer></script>{% endblock %}
+{% block content %}
+<section x-data="admissionsOfficerBoard" @application-created.window="reread()">
+  <h1>Admissions board</h1>
+  {# The officer's create forms (pg-rulings OQ9 B). #}
+  <template x-if="can('applications.edit')">
+    <div>
+      <details x-data="newEnquiryForm">
+        <summary>New enquiry</summary>
+        <form @submit.prevent="submit()">
+          <label>Source
+            <select x-model="source">
+              <option value="" disabled>Choose the source</option>
+              <template x-for="(choice, index) in sources" :key="choice[0]">
+                <option :value="index" x-text="choice[1]"></option>
+              </template>
+            </select>
+          </label>
+          <label>Full name <input type="text" x-model="fullName"></label>
+          <label>Mobile <input type="tel" x-model="mobile"></label>
+          <label>Date of birth (optional) <input type="date" x-model="dateOfBirth"></label>
+          <label>Next contact date (optional) <input type="date" x-model="nextContactDate"></label>
+          <p x-show="error" x-cloak role="alert" class="error" x-text="error"></p>
+          <div x-show="done" x-cloak>
+            <p x-text="done"></p>
+            <template x-for="(line, index) in warnings" :key="index">
+              <p x-text="line"></p>
+            </template>
+          </div>
+          <button type="submit" :aria-busy="sending" :disabled="sending">Save enquiry</button>
+        </form>
+      </details>
+      <details x-data="newApplicationForm" @toggle="opened($event.target.open)">
+        <summary>Create application</summary>
+        <form @submit.prevent="submit()">
+          <label>Enquiry
+            <select x-model="enquiry" @change="chooseEnquiry($event.target.value)">
+              <option value="" disabled>Choose an enquiry</option>
+              <template x-for="(item, index) in enquiries" :key="item.id">
+                <option :value="index" x-text="enquiryLabel(item)"></option>
+              </template>
+            </select>
+          </label>
+          <button type="button" x-show="enquiryCursor" @click="moreEnquiries()">Show more</button>
+          <label>Full name <input type="text" x-model="fields.full_name"></label>
+          <label>Date of birth <input type="date" x-model="fields.date_of_birth"></label>
+          <label>Mobile <input type="tel" x-model="fields.mobile"></label>
+          {# docs/02 §4.1 mobile row: the officer enters the code (L-02). #}
+          <label>Mobile code <small>Development code</small>
+            <input type="text" x-model="fields.mobile_code" autocomplete="off">
+          </label>
+          <label>Email (the applicant's sign-in name) <input type="email" x-model="fields.email"></label>
+          <label>Address <textarea rows="2" x-model="fields.address"></textarea></label>
+          <label>PIN code <input type="text" inputmode="numeric" x-model="fields.pin_code"></label>
+          <label>Programme
+            <select x-model="programme" @change="chooseProgramme($event.target.value)">
+              <option value="" disabled>Choose a programme</option>
+              <template x-for="(item, index) in programmes" :key="item.id">
+                <option :value="index" x-text="programmeLabel(item)"></option>
+              </template>
+            </select>
+          </label>
+          <label>Intake
+            <select x-model="intake" @change="chooseIntake($event.target.value)">
+              <option value="" disabled>Choose an intake</option>
+              <template x-for="(item, index) in intakes()" :key="item.id">
+                <option :value="index" x-text="intakeLabel(item)"></option>
+              </template>
+            </select>
+          </label>
+          <label>Class 12 percentage <input type="text" inputmode="decimal" x-model="fields.class_12_percent"></label>
+          <fieldset>
+            <legend>Guardian (optional)</legend>
+            <label>Name <input type="text" x-model="fields.guardian_name"></label>
+            <label>Relation <input type="text" x-model="fields.guardian_relation"></label>
+            <label>Email <input type="email" x-model="fields.guardian_email"></label>
+            <label>Mobile <input type="tel" x-model="fields.guardian_mobile"></label>
+          </fieldset>
+          <label>Initial password
+            <input type="password" autocomplete="new-password" x-model="fields.password">
+          </label>
+          <p x-show="error" x-cloak role="alert" class="error" x-text="error"></p>
+          <div x-show="done" x-cloak>
+            <p><span x-text="done"></span> <a x-show="createdNo" :href="openLink()">Open</a></p>
+            <template x-for="(line, index) in warnings" :key="index">
+              <p x-text="line"></p>
+            </template>
+          </div>
+          <button type="submit" :aria-busy="sending" :disabled="sending">Create application</button>
+        </form>
+      </details>
+    </div>
+  </template>
+  {% include "web/states.html" with loading="Loading the board" empty="" %}
+
+  <div x-show="state === 'ready'" x-cloak>
+    <p x-show="rereadError" x-cloak role="alert" class="error" x-text="rereadError"></p>
+    <form @submit.prevent="apply()">
+      <label>Stage
+        <select x-model="stage">
+          <option value="">All stages</option>
+          <template x-for="choice in stageChoices" :key="choice[0]">
+            <option :value="choice[0]" x-text="choice[1]"></option>
+          </template>
+        </select>
+      </label>
+      <fieldset>
+        <legend>Owner</legend>
+        <label><input type="radio" name="owner" checked @change="chooseOwner('')"> Anyone</label>
+        <label><input type="radio" name="owner" @change="chooseOwner('me')"> Me</label>
+        <template x-for="person in assignees" :key="person.id">
+          <label><input type="radio" name="owner" @change="chooseOwner(person.id)"> <span x-text="person.full_name"></span></label>
+        </template>
+      </fieldset>
+      <label>Waiting more than (days)
+        <input type="number" x-model="days">
+      </label>
+      <button type="submit">Apply</button>
+    </form>
+
+    {# The columns side by side (PRD CI-M1 J). 200px: five fit in Pico's 1200 px page at 1440, they wrap at 768 and stand one per row at 390 (test_admissions_board.py). #}
+    <div style="display: flex; flex-wrap: wrap; gap: 1rem">
+      <template x-for="columnStage in columns" :key="columnStage + '-' + round">
+        <section x-data="boardColumn" style="flex: 1 1 200px; min-width: 0" x-init="start(columnStage, applied)" @application-changed="load()">
+          <h2 x-text="title()"></h2>
+          <p><small x-text="countLine(counts)"></small></p>
+          {% include "web/states.html" with loading="Loading the applications in this stage" empty="No applications in this stage." %}
+          <div x-show="state === 'ready'" x-cloak>
+            <template x-for="item in items" :key="item.application_no">
+              <article>
+                <header>
+                  <strong x-text="item.full_name"></strong>
+                  <small x-text="item.application_no"></small>
+                </header>
+                <p x-text="waiting(item)"></p>
+                <p x-show="nextAction(item)" x-text="nextAction(item)"></p>
+                <p x-show="item.owner_name" x-text="ownerLine(item)"></p>
+                <p x-show="item.recommended">Recommended</p>
+                <p x-show="item.last_reminder_at" x-text="reminderLine(item)"></p>
+                <p><a :href="openLink(item)">Open</a></p>
+                <template x-if="can('applications.edit')">
+                  <div>
+                    <details x-data="assignForm" @toggle="opened($event.target.open, item)">
+                      <summary>Assign</summary>
+                      <form @submit.prevent="submit(item)">
+                        <fieldset>
+                          <legend>Assign to</legend>
+                          <template x-for="person in assignees" :key="person.id">
+                            <label><input type="radio" name="officer" @change="choose(person)"> <span x-text="person.full_name"></span></label>
+                          </template>
+                        </fieldset>
+                        <p x-show="error" x-cloak role="alert" class="error" x-text="error"></p>
+                        <p x-show="done" x-cloak x-text="done"></p>
+                        <button type="submit" :aria-busy="sending" :disabled="sending">Assign</button>
+                      </form>
+                    </details>
+                    <template x-if="showsRemind()">
+                      <details>
+                        <summary>Remind</summary>
+                        <form x-data="remindForm" @submit.prevent="submit(item)">
+                          <label>Note for the record (the applicant sees only the date)
+                            <textarea rows="2" x-model="note"></textarea>
+                          </label>
+                          <p x-show="error" x-cloak role="alert" class="error" x-text="error"></p>
+                          <p x-show="done" x-cloak x-text="done"></p>
+                          <button type="submit" :aria-busy="sending" :disabled="sending">Record a reminder</button>
+                        </form>
+                      </details>
+                    </template>
+                  </div>
+                </template>
+              </article>
+            </template>
+            <p x-show="moreError" x-cloak role="alert" class="error" x-text="moreError"></p>
+            <button type="button" x-show="cursor" @click="more()">Show more</button>
+          </div>
+        </section>
+      </template>
+    </div>
+  </div>
+</section>
+{% endblock %}

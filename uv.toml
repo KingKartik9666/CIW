@@ -1,0 +1,10 @@
+# Keep every uv file inside this project folder (owner rule: nothing on C:).
+# uv has no config key for the Python install folder; .tools/env.ps1 sets
+# UV_PYTHON_INSTALL_DIR. "manual" stops uv from silently downloading a
+# Python into the default folder on C: when it cannot find ours.
+# cache-dir is relative so that it works wherever the project is cloned; uv resolves it from the
+# current folder, so run uv from the project folder. UV_CACHE_DIR (absolute, set by the env
+# scripts, tasks.py and CI) takes precedence over it.
+cache-dir = ".tools/uv-cache"
+python-downloads = "manual"
+required-version = ">=0.13.17"   # decision 007: Python 3.14.11 needs uv 0.13.15 or newer; the project-local copy is in .tools/uv

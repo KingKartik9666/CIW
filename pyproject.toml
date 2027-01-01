@@ -1,0 +1,194 @@
+[project]
+name = "campus-intelligence"
+version = "0.1.0"
+description = "Campus Intelligence (AI Mill PRD, P0 scope): Django modular monolith"
+readme = "README.md"
+requires-python = "==3.14.*"   # TR-STK-01, decision 007; .python-version makes uv use 3.14.11
+# Exact pins (TR-STK-01 to TR-STK-10, TR-SEC-11). Upgrade on purpose: uv lock --upgrade-package <name>
+dependencies = [
+    "django==5.2.20",              # TR-STK-02 (5.2 LTS line)
+    "django-ninja==1.8.0",         # TR-STK-03
+    "pydantic==2.14.4",            # TR-STK-03 (schemas)
+    "psycopg[binary]==3.3.11",     # TR-STK-04 (PostgreSQL driver with its own libpq)
+    "argon2-cffi==25.1.0",         # TR-SEC-01 (Argon2id password hashing)
+    "tzdata==2026.6",              # TR-DAT-03 (Asia/Kolkata on Windows)
+    "rapidfuzz==3.14.7",           # TR-STK-06 (decision 007)
+    "ortools==9.15.6755",          # TR-STK-07
+    "python-json-logger==4.2.0",   # TR-NFR-05 (JSON log lines)
+    "filetype==1.2.0",             # TR-SEC-06 (type from content, no libmagic needed on Windows)
+    "python-dotenv==1.2.5",        # TR-ENV-04 (reads the local .env file)
+    "pypdf==7.4.2",                # D-04, TR-ARC-08 (text layer of a PDF for the document reader; L52(j))
+]
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",               # TR-STK-08
+    "pytest-django==4.14.0",
+    "hypothesis==6.179.0",
+    "coverage==7.18.0",
+    "pytest-cov==7.1.0",
+    "ruff==0.17.8",                # TR-STK-09
+    "mypy==2.3.1",                 # decision 007; django-stubs 6.0.9 allows mypy 1.13 to 2.3
+    "django-stubs==6.0.9",         # decision 007; lists Django 5.2 and Python 3.14
+    "django-stubs-ext==6.0.9",     # same line as django-stubs
+    "import-linter==2.18",
+    "pip-audit==2.10.1",           # TR-SEC-11
+]
+
+# No [build-system]: the project runs from its folder and is not installed as a package.
+
+[tool.ruff]
+line-length = 100
+# Decision 007: lint and format as for Python 3.13, although the project runs on 3.14, so
+# ruff keeps the brackets of a handler for several exceptions: except (A, B):
+# (Python 3.14 also allows them without brackets, PEP 758; the owner prefers brackets.)
+target-version = "py313"
+extend-exclude = [".tools", ".tmp", ".claude"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "DJ"]
+
+[tool.ruff.lint.per-file-ignores]
+"campus/*/migrations/*.py" = ["E501"]
+
+[tool.mypy]
+python_version = "3.14"
+plugins = ["mypy_django_plugin.main"]
+warn_unused_configs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+check_untyped_defs = true
+# Migrations are generated code and not checked. No other module imports one; if one ever
+# does, add an override with ignore_errors for "campus.*.migrations.*".
+exclude = ['/migrations/']
+
+# TR-STK-09: domain code is type-checked strictly.
+[[tool.mypy.overrides]]
+module = "campus.*.domain"
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+disallow_any_generics = true
+warn_return_any = true
+
+# filetype ships no type hints; the project imports only the top-level module.
+[[tool.mypy.overrides]]
+module = "filetype"
+ignore_missing_imports = true
+
+[tool.django-stubs]
+django_settings_module = "campus.config.settings"
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "campus.config.settings"
+testpaths = ["tests"]
+# basetemp is deleted and recreated on every run, so it gets its own folder under .tmp (owner rule: nothing on C:).
+addopts = "-ra --strict-markers --import-mode=importlib --basetemp=.tmp/pytest"
+# F18, L58: shared test factories in tests/factories import as `factories`
+# (tests/unit/core/test_factories_import.py shows it works with --import-mode=importlib).
+pythonpath = ["tests"]
+
+[tool.coverage.run]
+branch = true
+source = ["campus"]
+omit = ["*/migrations/*"]
+
+[tool.coverage.report]
+show_missing = true
+
+# Module-boundary contracts (TR-ARC-02, TR-ARC-03, REQ-GEN-13, EC-17). Owner: builder-core.
+# Tested 2026-12-26 with import-linter 2.18 (grimp 3.21, requires Python >= 3.11): 10 kept on a skeleton
+# that mirrored the cross-module calls as first proposed; each contract broke on an injected violation.
+# Every app listed in contract 1 and every module named in contracts 4 to 9 must exist,
+# or lint-imports stops ("Missing layer" / ModuleNotPresent). builder-core adds the empty modules once.
+
+[tool.importlinter]
+root_package = "campus"
+include_external_packages = true  # lets contract 2 forbid the external packages django and ninja
+
+# 1. Module order. An app may import only the apps listed below it. Calls go down;
+#    reactions go up through outbox events (TR-ARC-04). A total order cannot contain a cycle.
+#    exhaustive = true: a new package directly under campus/ fails until it is placed here.
+#    web (the website, REQ-GEN-14) sits under config, which mounts its pages; it imports no
+#    other campus app, because its pages read everything from the API in the browser.
+[[tool.importlinter.contracts]]
+name = "1 Module order: config > web > comms > timetable > faculty > admissions > finance > accounts > core"
+type = "layers"
+containers = ["campus"]
+layers = [
+    "config",
+    "web",
+    "comms",
+    "timetable",
+    "faculty",
+    "admissions",
+    "finance",
+    "accounts",
+    "core",
+]
+exhaustive = true
+broken_contract_guidance = """
+A lower app never imports a higher one. To react to a higher app, consume its outbox event (TR-ARC-04).
+See docs/decisions/001-module-order.md.
+"""
+
+# 2. Domain modules are pure functions (TR-ARC-03). Indirect imports count, so a domain module
+#    that reaches Django through models, services or selectors also breaks this contract.
+[[tool.importlinter.contracts]]
+name = "2 Domain modules import no framework (TR-ARC-03)"
+type = "forbidden"
+source_modules = ["campus.*.domain"]
+forbidden_modules = ["django", "ninja"]
+
+# 3. No domain module reaches the AI gateway (REQ-GEN-13, EC-17). campus.core.ai must exist.
+[[tool.importlinter.contracts]]
+name = "3 No domain module imports the AI gateway (REQ-GEN-13)"
+type = "forbidden"
+source_modules = ["campus.*.domain"]
+forbidden_modules = ["campus.core.ai"]
+
+# 4-9. Another app's models and domain are private (TR-ARC-02): use its services, selectors or events.
+#      Descendants of the allowed importer are allowed, so finance.services may import finance.models.
+#      core is the shared library and is not protected.
+[[tool.importlinter.contracts]]
+name = "4 accounts models are private"
+type = "protected"
+protected_modules = ["campus.accounts.models"]
+allowed_importers = ["campus.accounts"]
+
+[[tool.importlinter.contracts]]
+name = "5 finance models and domain are private"
+type = "protected"
+protected_modules = ["campus.finance.models", "campus.finance.domain"]
+allowed_importers = ["campus.finance"]
+
+[[tool.importlinter.contracts]]
+name = "6 admissions models and domain are private"
+type = "protected"
+protected_modules = ["campus.admissions.models", "campus.admissions.domain"]
+allowed_importers = ["campus.admissions"]
+
+[[tool.importlinter.contracts]]
+name = "7 faculty models and domain are private"
+type = "protected"
+protected_modules = ["campus.faculty.models", "campus.faculty.domain"]
+allowed_importers = ["campus.faculty"]
+
+[[tool.importlinter.contracts]]
+name = "8 timetable models and domain are private"
+type = "protected"
+protected_modules = ["campus.timetable.models", "campus.timetable.domain"]
+allowed_importers = ["campus.timetable"]
+
+[[tool.importlinter.contracts]]
+name = "9 comms models and domain are private"
+type = "protected"
+protected_modules = ["campus.comms.models", "campus.comms.domain"]
+allowed_importers = ["campus.comms"]
+
+# 10. API routers and seed code are wired together only by the composition root (TR-API-08, TR-NFR-07).
+#     Wildcards match only modules that exist, so this contract is safe before the apps merge.
+[[tool.importlinter.contracts]]
+name = "10 Every app's api and seed modules are imported only by config"
+type = "protected"
+protected_modules = ["campus.*.api", "campus.*.seed"]
+allowed_importers = ["campus.config"]

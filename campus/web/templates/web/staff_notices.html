@@ -1,0 +1,164 @@
+{% extends "web/base.html" %}
+{% load static %}
+{% block title %}Staff notices{% endblock %}
+{% block screen_script %}<script src="{% static 'web/screens/staff-notices.js' %}" defer></script>{% endblock %}
+{% block content %}
+{# The API decides who receives a notice and checks consent as each message leaves (REQ-COM-05). #}
+<section x-data="staffNotices" @notice-changed="show()">
+  <h1>Staff notices</h1>
+  <p x-show="can.known && !can.see" x-cloak>Your role cannot see staff notices.</p>
+
+  {# A role that sends no notices sees only the line above (B07, PC1); before /me answers, the list loads. #}
+  <div x-show="can.see || !can.known">
+    <form @submit.prevent="show()">
+      <label>Status
+        {# PC10: the values the API accepts (a test compares them with the server's list). #}
+        <select name="status" x-model="status">
+          <option value="">All</option>
+          <option value="draft">Draft</option>
+          <option value="pending_approval">Waiting for the registrar</option>
+          <option value="approved">Approved</option>
+          <option value="rejected">Rejected</option>
+          <option value="sending">Sending</option>
+          <option value="sent">Sent</option>
+        </select>
+      </label>
+      <button type="submit" :disabled="state === 'loading'">Show</button>
+    </form>
+
+    {% include "web/states.html" with loading="Loading notices" empty="No notices for this filter." %}
+    <div x-show="state === 'ready'" x-cloak>
+      <div class="scroll-x">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Created</th>
+              <th scope="col">Type</th>
+              <th scope="col">Topic</th>
+              <th scope="col">Urgent</th>
+              <th scope="col">Status</th>
+              <th scope="col">Subject</th>
+              <th scope="col"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="notice in notices" :key="notice.id">
+              <tr>
+                <td x-text="createdTime(notice)"></td>
+                <td x-text="typeName(notice)"></td>
+                <td x-text="topicName(notice)"></td>
+                <td x-text="urgentName(notice)"></td>
+                <td x-text="statusName(notice)"></td>
+                <td x-text="notice.subject"></td>
+                <td><button type="button" @click="openNotice(notice)">Open</button></td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+      <button type="button" x-show="next !== null" @click="more()">Show more</button>
+    </div>
+
+    <article x-data="noticeDetail" @notice-opened.window="open($event.detail)" @notice-changed="reload()">
+      <h2>Notice</h2>
+      {% include "web/states.html" with loading="Loading the notice" empty="Choose a notice in the list to see it." %}
+      <div x-show="state === 'ready'" x-cloak>
+        <template x-for="notice in opened()" :key="notice.id">
+          <div>
+            <p x-text="summaryLine(notice)"></p>
+            <h3 x-text="notice.subject"></h3>
+            <p x-text="notice.body"></p>
+            <ul>
+              <template x-for="line in placeholderLines(notice)" :key="line">
+                <li x-text="line"></li>
+              </template>
+            </ul>
+
+            <h3>Deliveries</h3>
+            {# C09: the rows are made with the draft; each is checked again as it leaves (REQ-COM-05). #}
+            <p>A delivery that is not sent yet is checked again when the notice is sent (for a guardian: the verified link and the consent for the topic). Preview shows who would be sent now.</p>
+            <p x-show="notice.deliveries.length === 0">This notice has no recipients.</p>
+            <div class="scroll-x">
+              <table>
+                <thead>
+                  <tr><th scope="col">Recipient</th><th scope="col">What happened</th><th scope="col">Reason</th></tr>
+                </thead>
+                <tbody>
+                  <template x-for="delivery in notice.deliveries" :key="delivery.id">
+                    <tr>
+                      <td x-text="recipientName(delivery)"></td>
+                      <td x-text="deliveryName(delivery)"></td>
+                      <td x-text="reasonName(delivery)"></td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+
+            <div x-data="noticePreview" @notice-changed.window="forget()">
+              <button type="button" :disabled="sending" @click="preview(notice.id)">Preview</button>
+              <template x-if="result">
+                <div>
+                  <p x-text="countsLine()"></p>
+                  <ul>
+                    <template x-for="line in reasonLines()" :key="line">
+                      <li x-text="line"></li>
+                    </template>
+                  </ul>
+                  <p x-show="result.needs_approval">This notice needs the registrar's approval before it is sent.</p>
+                </div>
+              </template>
+              <p x-show="error" x-cloak role="alert" class="error" x-text="error"></p>
+            </div>
+
+            <div x-data="noticeSend">
+              <button type="button" :disabled="sending" @click="send(notice.id)">Send</button>
+              <p x-show="error" x-cloak role="alert" class="error" x-text="error"></p>
+              <p x-show="done" x-cloak x-text="done"></p>
+              <p x-show="job !== null" x-cloak x-text="jobLine()"></p>
+              <p x-show="note" x-cloak x-text="note"></p>
+              <button type="button" x-show="jobId !== null" x-cloak @click="checkAgain()">Check again</button>
+            </div>
+
+            <div x-data="noticeDecision" x-show="mayDecide(notice, permissions)">
+              <h3>The registrar's decision</h3>
+              <label>Note (optional)
+                <textarea name="note" rows="2" x-model="note"></textarea>
+              </label>
+              <button type="button" :disabled="sending" @click="decide(notice.approval_id, 'approve')">Approve</button>
+              <button type="button" :disabled="sending" @click="decide(notice.approval_id, 'reject')">Reject</button>
+              <p x-show="error" x-cloak role="alert" class="error" x-text="error"></p>
+              <p x-show="done" x-cloak x-text="done"></p>
+            </div>
+          </div>
+        </template>
+      </div>
+    </article>
+
+    {# PC1: drawn only for a person whose /me holds notices.send, which POST /notices checks. #}
+    <article x-data="noticeCompose" x-show="mayDraft" x-cloak @notice-changed="clear()">
+      <h2>Draft a timetable change notice</h2>
+      <p>Type: Timetable change. Topic: Timetable. The text is the approved template; choose the sections it is for.</p>
+      {% include "web/states.html" with loading="Loading the sections" %}
+      <p x-show="state === 'empty'" x-cloak x-text="emptyNote()"></p>
+      <div x-show="state === 'ready'" x-cloak>
+        <fieldset>
+          <legend>Sections</legend>
+          <template x-for="section in sections" :key="section.id">
+            <label>
+              <input type="checkbox" :checked="isPicked(section.id)" @change="toggle(section.id)">
+              <span x-text="section.name"></span>
+            </label>
+          </template>
+        </fieldset>
+        <button type="button" x-show="next !== null" @click="more()">Show more</button>
+        <form x-data="noticeDraft" @submit.prevent="draft(picked, pickedNames())">
+          <p x-show="error" x-cloak role="alert" class="error" x-text="error"></p>
+          <p x-show="done" x-cloak x-text="done"></p>
+          <button type="submit" :disabled="sending">Draft the notice</button>
+        </form>
+      </div>
+    </article>
+  </div>
+</section>
+{% endblock %}

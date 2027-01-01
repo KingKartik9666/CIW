@@ -1,0 +1,61 @@
+{% extends "web/base.html" %}
+{% load static %}
+{% block title %}My application{% endblock %}
+{% block screen_script %}<script src="{% static 'web/screens/applicant-application.js' %}" defer></script>{% endblock %}
+{% block content %}
+<section x-data="applicantApplication" class="plain" @application-changed="load()">
+  <h1>My application</h1>
+  {% include "web/states.html" with loading="Loading your application" empty="No application is linked to your account. Please contact the admissions office." %}
+
+  <div x-show="state === 'ready'" x-cloak>
+    <template x-if="application">
+      <div>
+        <h2>What you need to do next</h2>
+        <p><strong x-text="application.next_action"></strong></p>
+        <p x-show="application.last_reminder_at" x-text="reminderLine()"></p>
+        <p>Application <span x-text="application.application_no"></span>: <span x-text="words(application.status)"></span></p>
+        <p x-show="application.student_no" x-text="enrolledLine()"></p>
+        <template x-for="line in reasonLines()" :key="line">
+          <p x-text="line"></p>
+        </template>
+
+        <template x-if="application.offer">
+          <div>
+            <h2>Your offer</h2>
+            <p x-text="offerLine()"></p>
+            <ul>
+              <template x-for="line in planLines()" :key="line">
+                <li x-text="line"></li>
+              </template>
+            </ul>
+          </div>
+        </template>
+
+        <h2>Your documents</h2>
+        <template x-for="doc in application.documents" :key="doc.kind">
+          <article x-data="documentRow">
+            <header><strong x-text="words(doc.kind)"></strong>: <span x-text="words(doc.status)"></span></header>
+            <p x-show="doc.return_reason" x-text="returnLine(doc)"></p>
+            <p x-show="doc.uploaded_at" x-text="'Uploaded ' + time(doc.uploaded_at)"></p>
+            <div x-show="doc.id && can('documents.view')">
+              <button type="button" class="secondary" @click="openFile(doc)">Open document</button>
+              <p x-show="fileUrl"><a :href="fileUrl" download>Download the document</a> <small x-text="'The link works until ' + fileUntil"></small></p>
+              <p x-show="fileError" role="alert" class="error" x-text="fileError"></p>
+            </div>
+            <template x-if="can('documents.upload')">
+              <form @submit.prevent="upload($event, application, doc)">
+                <label>Choose a file <input type="file" name="file"></label>
+                <p x-show="error" role="alert" class="error" x-text="error"></p>
+                <p x-show="done" x-text="done"></p>
+                <button type="submit" :aria-busy="sending" :disabled="sending" x-text="uploadWords(doc)"></button>
+              </form>
+            </template>
+          </article>
+        </template>
+
+        <p>Your admissions officer prepares and submits your application.</p>
+      </div>
+    </template>
+  </div>
+</section>
+{% endblock %}

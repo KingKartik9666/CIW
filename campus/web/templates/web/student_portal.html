@@ -1,0 +1,113 @@
+{% extends "web/base.html" %}
+{% load static %}
+{% block title %}Student portal{% endblock %}
+{% block screen_script %}<script src="{% static 'web/screens/student-portal.js' %}" defer></script>{% endblock %}
+{% block content %}
+{# One column of cards, plain words and large text (PC7). Each card loads on its own. #}
+<section x-data="studentPortal" class="plain">
+  <h1>Student portal</h1>
+  {% include "web/states.html" with loading="Loading your student record" empty="Your student record is not ready yet." %}
+
+  <div x-show="state === 'ready'" x-cloak>
+    <template x-if="record">
+      <p x-text="recordLine()"></p>
+    </template>
+
+    <article x-data="studentFees" @student-found.window="load($event.detail.student_id)">
+      <h2>Fees</h2>
+      {% include "web/states.html" with loading="Loading your fees" empty="There is no fee plan yet." %}
+      <div x-show="state === 'ready'" x-cloak>
+        <template x-if="ledger">
+          <div>
+            <p>Still to pay: <strong x-text="money(ledger.balance)"></strong></p>
+            <p>Total fees: <span x-text="money(ledger.total)"></span></p>
+            <p>Scholarship: <span x-text="money(ledger.scholarship)"></span></p>
+            <p>Fees after scholarship: <span x-text="money(ledger.payable)"></span></p>
+            <p>Refundable deposit: <span x-text="money(ledger.deposit)"></span>; held now: <span x-text="money(ledger.deposit_held)"></span></p>
+            <p>Credit: <span x-text="money(ledger.credit)"></span></p>
+            <h3>Instalments</h3>
+            <ul>
+              <template x-for="instalment in ledger.instalments" :key="instalment.id">
+                <li x-text="instalmentLine(instalment)"></li>
+              </template>
+            </ul>
+            <h3>Payments</h3>
+            <p x-show="ledger.payments.length === 0">No payment is recorded yet.</p>
+            <ul>
+              <template x-for="payment in ledger.payments" :key="payment.payment_id">
+                <li x-text="paymentLine(payment)"></li>
+              </template>
+            </ul>
+            <h3>Receipts</h3>
+            <p x-show="ledger.receipts.length === 0">No receipt yet.</p>
+            <ul>
+              <template x-for="receipt in ledger.receipts" :key="receipt.number">
+                <li x-text="receiptLine(receipt)"></li>
+              </template>
+            </ul>
+          </div>
+        </template>
+      </div>
+    </article>
+
+    <article x-data="studentTimetable" @student-found.window="load($event.detail.section_id)">
+      <h2>Timetable</h2>
+      {% include "web/states.html" with loading="Loading your timetable" empty="No published timetable yet" %}
+      <div x-show="state === 'ready'" x-cloak>
+        <template x-if="version">
+          <p x-text="versionName()"></p>
+        </template>
+        <p x-show="meetings.length === 0">You have no classes in the published timetable.</p>
+        <ul>
+          <template x-for="meeting in meetings" :key="meeting.id">
+            <li x-text="meetingLine(meeting)"></li>
+          </template>
+        </ul>
+      </div>
+    </article>
+  </div>
+
+  <article x-data="studentNotices">
+    <h2>Messages to you</h2>
+    {% include "web/states.html" with loading="Loading your messages" empty="No messages" %}
+    <div x-show="state === 'ready'" x-cloak>
+      <template x-for="(item, index) in items" :key="index">
+        <div>
+          <h3 x-text="item.subject"></h3>
+          <p><small x-text="sentTime(item)"></small></p>
+          <p x-text="item.body"></p>
+        </div>
+      </template>
+      <button type="button" x-show="next !== null" @click="more()">Show more</button>
+    </div>
+  </article>
+
+  <article x-data="studentGuardians" @consent-saved="init()">
+    <h2>Your guardians</h2>
+    {% include "web/states.html" with loading="Loading your guardians" empty="No guardian is linked to you." %}
+    <div x-show="state === 'ready'" x-cloak>
+      <div x-data="studentConsentText">
+        {% include "web/states.html" with loading="Loading what we tell you" empty="The notice text is not available." %}
+        <p x-show="state === 'ready'" x-cloak x-text="text"></p>
+      </div>
+      <template x-for="link in links" :key="link.link_id">
+        <div x-data="studentChoices">
+          <h3 x-text="linkLine(link)"></h3>
+          <p x-show="choiceNote(link)" x-text="choiceNote(link)"></p>
+          <div x-show="mayChoose(link)">
+            <template x-for="consent in link.consents" :key="consent.topic">
+              <p>
+                <strong x-text="topicName(consent.topic)"></strong>:
+                <span x-text="stateName(consent)"></span>
+                <button type="button" :disabled="sending" @click="toggle(link.link_id, consent)" x-text="buttonName(consent)"></button>
+              </p>
+            </template>
+          </div>
+          <p x-show="error" x-cloak role="alert" class="error" x-text="error"></p>
+          <p x-show="done" x-cloak x-text="done"></p>
+        </div>
+      </template>
+    </div>
+  </article>
+</section>
+{% endblock %}

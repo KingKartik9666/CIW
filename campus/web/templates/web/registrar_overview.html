@@ -1,0 +1,166 @@
+{% extends "web/base.html" %}
+{% load static %}
+{% block title %}Registrar's campus overview{% endblock %}
+{% block screen_script %}<script src="{% static 'web/screens/registrar-overview.js' %}" defer></script>{% endblock %}
+{% block content %}
+{# PRD CI-S1. Export is not in this build (L-14). #}
+<section x-data="registrarOverview">
+  <h1>Registrar's campus overview</h1>
+  <p x-show="can.known && !can.see" x-cloak>Your role cannot see this overview.</p>
+
+  {# A role the overview does not serve sees only the line above (B06, PC1); before /me answers, the page loads. #}
+  <div x-show="can.see || !can.known">
+    {% include "web/states.html" with loading="Loading programmes and intakes" empty="Create your first programme and intake" %}
+
+    <form x-show="state === 'ready'" x-cloak @submit.prevent="show()">
+      <div>
+        <label>Intake
+          <select x-model="intake">
+            <option value="">All intakes</option>
+            <template x-for="(each, index) in intakes" :key="each.id">
+              <option :value="index" x-text="each.name"></option>
+            </template>
+          </select>
+        </label>
+        {# Browser run 3 C05: no department to choose while no programme has a label (D-53). #}
+        <label x-show="departments.length > 0">Department (counts only)
+          <select x-model="department">
+            <option value="">All departments</option>
+            <template x-for="(name, index) in departments" :key="name">
+              <option :value="index" x-text="name"></option>
+            </template>
+          </select>
+        </label>
+        <label>Waiting more than (days)
+          <input type="number" min="0" inputmode="numeric" x-model="age">
+        </label>
+      </div>
+      <button type="submit">Show</button>
+    </form>
+
+    <div x-show="state !== 'empty'" x-cloak>
+      <section>
+        <h2>Admission pipeline</h2>
+        <div x-data="overviewPanel(pipeline)">
+          {% include "web/states.html" with loading="Loading the pipeline" empty="" %}
+        </div>
+        <div x-show="pipeline.state === 'ready'" x-cloak>
+          <template x-for="stage in stages" :key="stage.key">
+            <button type="button" class="outline" @click="openStage(stage)">
+              <span x-text="stage.name"></span>: <strong x-text="count(stage)"></strong>
+            </button>
+          </template>
+        </div>
+      </section>
+
+      <section x-show="stageList.stage !== null" x-cloak>
+        <h2 x-text="stageList.stage ? 'Applications in ' + stageList.stage.name : ''"></h2>
+        <div x-data="overviewPanel(stageList)">
+          {% include "web/states.html" with loading="Loading applications" empty="No applications in this stage." %}
+        </div>
+        <div x-show="stageList.state === 'ready'" x-cloak>
+          <div class="scroll-x">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Application</th>
+                  <th scope="col">Name</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Days waiting</th>
+                  <th scope="col">Owner</th>
+                  <th scope="col">Next action</th>
+                  <th scope="col"></th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="row in stageList.items" :key="row.application_no">
+                  <tr>
+                    <td x-text="row.application_no"></td>
+                    <td x-text="row.full_name"></td>
+                    <td x-text="statusWords(row.status)"></td>
+                    <td x-text="row.waiting_days"></td>
+                    <td x-text="row.owner_name ?? 'Not known'"></td>
+                    <td x-text="row.officer_next_action ?? row.next_action"></td>
+                    <td><a :href="openLink(row)">Open</a></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+          <button type="button" class="secondary" x-show="stageList.next_cursor" @click="more(stageList)">Show more</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>Stuck</h2>
+        <div x-data="overviewPanel(stuck)">
+          {% include "web/states.html" with loading="Loading stuck items" empty="Nothing is stuck." %}
+        </div>
+        <div x-show="stuck.state === 'ready'" x-cloak>
+          <div class="scroll-x">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Application</th>
+                  <th scope="col">Name</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Days waiting</th>
+                  <th scope="col">Owner</th>
+                  <th scope="col">Next action</th>
+                  <th scope="col"></th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="row in stuck.items" :key="row.application_no">
+                  <tr>
+                    <td x-text="row.application_no"></td>
+                    <td x-text="row.full_name"></td>
+                    <td x-text="statusWords(row.status)"></td>
+                    <td x-text="row.waiting_days"></td>
+                    <td x-text="row.owner_name ?? 'Not known'"></td>
+                    <td x-text="row.officer_next_action ?? row.next_action"></td>
+                    <td><a :href="openLink(row)">Open</a></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+          <button type="button" class="secondary" x-show="stuck.next_cursor" @click="more(stuck)">Show more</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>Pending approvals</h2>
+        <p x-show="confirmation" x-cloak role="status" x-text="confirmation"></p>
+        <div x-data="overviewPanel(approvals)">
+          {% include "web/states.html" with loading="Loading approvals" empty="Nothing is waiting for your decision." %}
+        </div>
+        <div x-show="approvals.state === 'ready'" x-cloak>
+          <div class="scroll-x">
+            <table>
+              <thead>
+                <tr><th scope="col">Item</th><th scope="col">Requested</th><th scope="col">Decision</th></tr>
+              </thead>
+              <tbody>
+                <template x-for="row in approvals.items" :key="row.id">
+                  <tr>
+                    <td x-text="row.label"></td>
+                    <td x-text="shortTime(row.created_at)"></td>
+                    <td>
+                      <input aria-label="Note" placeholder="Note" maxlength="2000" x-model="row.note">
+                      <button type="button" :aria-busy="row.sending" :disabled="row.sending" @click="decide(row, 'approve')">Approve</button>
+                      <button type="button" class="secondary" :disabled="row.sending" @click="decide(row, 'reject')">Reject</button>
+                      <p x-show="row.error" x-cloak role="alert" class="error" x-text="row.error"></p>
+                    </td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+          <button type="button" class="secondary" x-show="approvals.next_cursor" @click="more(approvals)">Show more</button>
+        </div>
+      </section>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,279 @@
+{% extends "web/base.html" %}
+{% load static %}
+{% block title %}Application and document check{% endblock %}
+{% block screen_script %}<script src="{% static 'web/screens/admissions-officer-application.js' %}" defer></script>{% endblock %}
+{% block content %}
+<section x-data="admissionsOfficerApplication" @application-changed="load()">
+  <h1>Application and document check</h1>
+  <p><a href="/app/admissions-officer/board">Back to the board</a></p>
+  <p x-show="forbidden" x-cloak role="alert" class="error">Accounts cannot open documents.</p>
+  {% include "web/states.html" with loading="Loading the application" empty="Choose an application on the board." %}
+
+  <div x-show="state === 'ready'" x-cloak>
+    <template x-if="application">
+      <div>
+        <h2 x-text="application.full_name"></h2>
+        <p><span x-text="application.application_no"></span> · <strong x-text="label(application.status)"></strong></p>
+        <p x-show="application.offer" x-text="offerLine()"></p>
+        <p x-show="planElsewhere()">The fee plan is on the finance screens.</p>
+        <template x-for="line in reasonLines()" :key="line">
+          <p x-text="line"></p>
+        </template>
+
+        <h3>Applicant</h3>
+        {# Browser run 4, D02: two columns fit a phone, so no .scroll-x box (its tables are at least 44rem wide); a long value such as an email wraps in its cell, and a label only between words. #}
+        <table>
+          <tbody>
+            <tr><th scope="row">Date of birth</th><td style="overflow-wrap: anywhere" x-text="application.date_of_birth"></td></tr>
+            <tr><th scope="row">Mobile</th><td style="overflow-wrap: anywhere" x-text="application.mobile"></td></tr>
+            <tr><th scope="row">Email</th><td style="overflow-wrap: anywhere" x-text="application.email"></td></tr>
+            <tr><th scope="row">Address</th><td style="overflow-wrap: anywhere" x-text="application.address"></td></tr>
+            <tr><th scope="row">PIN code</th><td style="overflow-wrap: anywhere" x-text="application.pin_code"></td></tr>
+            <tr><th scope="row">Class 12 percentage</th><td style="overflow-wrap: anywhere" x-text="application.class_12_percent"></td></tr>
+            <tr><th scope="row">Guardian</th><td style="overflow-wrap: anywhere" x-text="application.guardian_name"></td></tr>
+            <tr><th scope="row">Relation</th><td style="overflow-wrap: anywhere" x-text="label(application.guardian_relation)"></td></tr>
+            <tr><th scope="row">Guardian email</th><td style="overflow-wrap: anywhere" x-text="application.guardian_email"></td></tr>
+            <tr><th scope="row">Guardian mobile</th><td style="overflow-wrap: anywhere" x-text="application.guardian_mobile"></td></tr>
+          </tbody>
+        </table>
+
+        <h3>Guardian</h3>
+        <div x-data="guardianLinks" x-init="load(application)">
+          {% include "web/states.html" with loading="Loading the guardian links" empty="No guardian is linked to this application yet." %}
+          <div x-show="state === 'ready'" x-cloak>
+            <div class="scroll-x">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Relation</th>
+                    <th scope="col">Guardian's email</th>
+                    <th scope="col">Paused</th>
+                    <th scope="col">Verify</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <template x-for="link in items" :key="link.id">
+                    <tr>
+                      <td x-text="label(link.relation)"></td>
+                      <td x-text="emailText(link)"></td>
+                      <td x-text="pausedText(link)"></td>
+                      <td>
+                        <button type="button" class="secondary" x-show="canVerify(link)" :aria-busy="change.sending" :disabled="change.sending" @click="verify(link)">Verify the guardian's email</button>
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+            <button type="button" x-show="next_cursor" @click="more()">Show more</button>
+          </div>
+          <p x-show="change.error" x-cloak role="alert" class="error" x-text="change.error"></p>
+          <p x-show="change.done" x-cloak x-text="change.done"></p>
+          <form x-show="showCreate()" x-cloak @submit.prevent="createAndLink()">
+            <fieldset>
+              <legend>Create the guardian's account and link it</legend>
+              <label>Guardian's name <input type="text" maxlength="200" autocomplete="off" x-model="account.full_name"></label>
+              <label>Guardian's email (the guardian's sign-in name) <input type="email" maxlength="254" autocomplete="off" x-model="account.email"></label>
+              <label>Initial password
+                <input type="password" autocomplete="new-password" x-model="account.password">
+              </label>
+            </fieldset>
+            <p x-show="account.error" x-cloak role="alert" class="error" x-text="account.error"></p>
+            <button type="submit" :aria-busy="account.sending" :disabled="account.sending">Create the guardian's account and link it</button>
+          </form>
+          <p x-show="account.done" x-cloak x-text="account.done"></p>
+        </div>
+
+        <h3>Checklist</h3>
+        <p x-show="nothingUploaded()">No documents uploaded yet. <span x-text="reminderLine()"></span></p>
+        <p x-show="notVerifiedLine()" x-text="notVerifiedLine()"></p>
+        <p x-show="namesLine()" x-text="namesLine()"></p>
+        <div class="scroll-x">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Document</th>
+                <th scope="col">Status</th>
+                <th scope="col">Uploaded</th>
+                <th scope="col">Decided</th>
+                <th scope="col">Name on document</th>
+                <th scope="col">Result (Class 12 percentage)</th>
+                <th scope="col">Identity, last four digits</th>
+                <th scope="col">Issue date</th>
+                <th scope="col">Reason for return</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-for="doc in application.documents" :key="doc.kind">
+                <tr>
+                  <td x-text="label(doc.kind)"></td>
+                  <td x-text="label(doc.status)"></td>
+                  <td x-text="time(doc.uploaded_at)"></td>
+                  <td x-text="time(doc.decided_at)"></td>
+                  <td x-text="doc.name_on_document"></td>
+                  <td x-text="doc.class_12_percent"></td>
+                  <td x-text="doc.identity_last_four"></td>
+                  <td x-text="doc.issue_date"></td>
+                  <td x-text="doc.return_reason"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Rule results</h3>
+        <p x-show="application.eligibility.length === 0">No rule has been evaluated yet.</p>
+        <div class="scroll-x" x-show="application.eligibility.length > 0">
+          <table>
+            <thead>
+              <tr><th scope="col">Rule</th><th scope="col">Value</th><th scope="col">Result</th></tr>
+            </thead>
+            <tbody>
+              <template x-for="rule in application.eligibility" :key="rule.rule">
+                <tr>
+                  <td x-text="label(rule.rule)"></td>
+                  <td x-text="rule.value"></td>
+                  <td x-text="label(rule.result)"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Check the documents</h3>
+        <template x-for="doc in application.documents" :key="doc.kind">
+          <article x-data="documentCheck" x-show="doc.id">
+            <header><strong x-text="label(doc.kind)"></strong> · <span x-text="label(doc.status)"></span></header>
+            <div x-show="can('documents.view')">
+              <button type="button" class="secondary" @click="openFile(doc)">Open document</button>
+              <p x-show="fileUrl"><a :href="fileUrl" download>Download the document</a> <small x-text="'The link works until ' + fileUntil"></small></p>
+              <p x-show="fileError" role="alert" class="error" x-text="fileError"></p>
+            </div>
+            <template x-if="can('documents.verify')">
+              <form @submit.prevent="verify(doc)">
+                <button type="button" class="secondary" :aria-busy="reading" :disabled="reading" @click="read(doc)">Read the fields</button>
+                <p x-show="reading">Reading the document. You can already type the fields.</p>
+                <p x-show="readerNote" x-text="readerNote"></p>
+                <p x-show="readerError" role="alert" class="error" x-text="readerError"></p>
+                <button type="button" class="secondary" x-show="waitingForJob()" @click="checkAgain()">Check again</button>
+                <label>Name on document <input x-model="nameOnDocument"></label>
+                <label>Result (Class 12 percentage) <input inputmode="decimal" x-model="result"></label>
+                <label>Identity document, last four digits <input inputmode="numeric" x-model="lastFour"></label>
+                <label>Issue date <input type="date" x-model="issueDate"></label>
+                <label>Reason for return <textarea rows="2" x-model="reason"></textarea></label>
+                <p x-show="error" role="alert" class="error" x-text="error"></p>
+                <p x-show="done" x-text="done"></p>
+                <button type="submit" :aria-busy="sending" :disabled="sending">Verify</button>
+                <button type="button" class="secondary" :disabled="sending" @click="sendBack(doc)">Return with reason</button>
+              </form>
+            </template>
+          </article>
+        </template>
+
+        <template x-if="can('offers.recommend')">
+          <form x-data="applicationAction" @submit.prevent="recommend(application)">
+            <p x-show="error" role="alert" class="error" x-text="error"></p>
+            <p x-show="done" x-text="done"></p>
+            <button type="submit" :aria-busy="sending" :disabled="sending">Recommend offer</button>
+          </form>
+        </template>
+
+        <template x-if="can('applications.edit')">
+          <div>
+            <h3>Other actions</h3>
+            <form x-data="applicationAction" @submit.prevent="submit(application)">
+              <p x-show="error" role="alert" class="error" x-text="error"></p>
+              <p x-show="done" x-text="done"></p>
+              <button type="submit" class="secondary" :aria-busy="sending" :disabled="sending">Submit the application</button>
+            </form>
+            <form x-data="applicationAction" @submit.prevent="evaluate(application)">
+              <p x-show="error" role="alert" class="error" x-text="error"></p>
+              <p x-show="done" x-text="done"></p>
+              <button type="submit" class="secondary" :aria-busy="sending" :disabled="sending">Evaluate eligibility again</button>
+            </form>
+            <form x-data="applicationAction" @submit.prevent="confirmNotEligible(application)">
+              <label>Reason the applicant sees <textarea rows="2" x-model="text"></textarea></label>
+              <p x-show="error" role="alert" class="error" x-text="error"></p>
+              <p x-show="done" x-text="done"></p>
+              <button type="submit" class="secondary" :aria-busy="sending" :disabled="sending">Confirm not eligible</button>
+            </form>
+            <details>
+              <summary>Withdraw the application</summary>
+              <form x-data="applicationAction" @submit.prevent="withdraw(application)">
+                <p x-show="error" role="alert" class="error" x-text="error"></p>
+                <p x-show="done" x-text="done"></p>
+                <button type="submit" class="secondary" :aria-busy="sending" :disabled="sending">Withdraw</button>
+              </form>
+            </details>
+          </div>
+        </template>
+
+        <template x-if="can('offers.decide')">
+          <div>
+            <h3>Registrar's decision</h3>
+            <details>
+              <summary>Approve offer</summary>
+              <div x-data="offerChoices" x-init="load(application)">
+                {% include "web/states.html" with loading="Loading the sections and fee structures" empty="" %}
+                <form x-data="offerForm" x-show="state === 'ready'" @submit.prevent="submit(application)">
+                  <fieldset>
+                    <legend>Section</legend>
+                    <template x-for="item in sections" :key="item.id">
+                      <label><input type="radio" name="section" @change="chooseSection(item)"> <span x-text="sectionLabel(item)"></span></label>
+                    </template>
+                  </fieldset>
+                  <fieldset>
+                    <legend>Fee structure</legend>
+                    <template x-for="item in structures" :key="item.id">
+                      <label><input type="radio" name="structure" @change="chooseStructure(item)"> <span x-text="structureLabel(item)"></span></label>
+                    </template>
+                  </fieldset>
+                  <fieldset>
+                    <legend>Scholarship</legend>
+                    <label><input type="radio" name="scholarship" :checked="isScholarship('')" @change="chooseScholarship('')"> No scholarship</label>
+                    <template x-for="code in scholarships()" :key="code">
+                      <label><input type="radio" name="scholarship" :checked="isScholarship(code)" @change="chooseScholarship(code)"> <span x-text="scholarshipLabel(code)"></span></label>
+                    </template>
+                  </fieldset>
+                  <label>Reply by <input type="datetime-local" x-model="replyBy"></label>
+                  <p x-show="error" role="alert" class="error" x-text="error"></p>
+                  <p x-show="done" x-text="done"></p>
+                  <ul x-show="made">
+                    <template x-for="line in planLines()" :key="line">
+                      <li x-text="line"></li>
+                    </template>
+                  </ul>
+                  <button type="submit" :aria-busy="sending" :disabled="sending">Approve offer</button>
+                </form>
+              </div>
+            </details>
+            <form x-data="applicationAction" @submit.prevent="waitlist(application)">
+              <p x-show="error" role="alert" class="error" x-text="error"></p>
+              <p x-show="done" x-text="done"></p>
+              <button type="submit" class="secondary" :aria-busy="sending" :disabled="sending">Put on the waiting list</button>
+            </form>
+            <details>
+              <summary>Reject</summary>
+              <form x-data="applicationAction" @submit.prevent="reject(application)">
+                <label>Reason the applicant sees <textarea rows="2" x-model="text"></textarea></label>
+                <p x-show="error" role="alert" class="error" x-text="error"></p>
+                <p x-show="done" x-text="done"></p>
+                <button type="submit" class="secondary" :aria-busy="sending" :disabled="sending">Reject</button>
+              </form>
+            </details>
+            <details>
+              <summary>Query</summary>
+              <form x-data="applicationAction" @submit.prevent="query(application)">
+                <label>Note for the admissions officer <textarea rows="2" x-model="text"></textarea></label>
+                <p x-show="error" role="alert" class="error" x-text="error"></p>
+                <p x-show="done" x-text="done"></p>
+                <button type="submit" class="secondary" :aria-busy="sending" :disabled="sending">Send back to review</button>
+              </form>
+            </details>
+          </div>
+        </template>
+      </div>
+    </template>
+  </div>
+</section>
+{% endblock %}

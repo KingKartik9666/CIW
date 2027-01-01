@@ -1,0 +1,2 @@
+# The vendored files keep their exact bytes, so their SHA-256 in CLAUDE.md stays true.
+static/web/vendor/** -text

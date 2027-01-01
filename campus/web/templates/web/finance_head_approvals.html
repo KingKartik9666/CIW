@@ -1,0 +1,114 @@
+{% extends "web/base.html" %}
+{% load static %}
+{% block title %}Finance approvals{% endblock %}
+{% block screen_script %}<script src="{% static 'web/screens/finance-head-approvals.js' %}" defer></script>{% endblock %}
+{% block content %}
+<section x-data="financeHeadApprovals">
+  <h1>Finance approvals</h1>
+  <p x-show="can.known && !can.decide" x-cloak>Your role cannot decide these requests.</p>
+
+  {# A role that cannot decide sees only the line above (F20, PC1); before /me answers, the list loads. #}
+  <div x-show="can.decide || !can.known">
+    <h2>Requests waiting for your decision</h2>
+    {% include "web/states.html" with loading="Loading the requests" empty="Nothing is waiting for your decision." %}
+    <p x-show="decision.done && !chosen" x-cloak x-text="decision.done"></p>
+    <p x-show="decision.error && !chosen" x-cloak role="alert" class="error" x-text="decision.error"></p>
+
+    <div x-show="state === 'ready'" x-cloak>
+      <div class="scroll-x">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Request</th>
+              <th scope="col">Requested</th>
+              <th scope="col">Detail</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="row in items" :key="row.id">
+              <tr :aria-current="chosen === row">
+                <td x-text="kindName(row)"></td>
+                <td x-text="shortTime(row.created_at)"></td>
+                <td><button type="button" @click="open(row)">Open</button></td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+      <button type="button" x-show="next" @click="more()">Show more</button>
+    </div>
+
+    <template x-if="chosen">
+      <article>
+        <h2 x-text="kindName(chosen)"></h2>
+        <p>Requested <span x-text="shortTime(chosen.created_at)"></span></p>
+        <p x-show="detail.state === 'loading'" aria-busy="true">Loading the request</p>
+        <p x-show="detail.state === 'error'" role="alert" class="error" x-text="detail.error"></p>
+        <p x-show="detail.state === 'empty'">No detail is shown for this kind of request.</p>
+
+        <template x-if="detail.state === 'ready' && chosen.kind === 'refund'">
+          <table>
+            <tbody>
+              <tr><th scope="row">Application</th><td x-text="detail.item.application_no"></td></tr>
+              <tr><th scope="row">Amount</th><td x-text="rupees(detail.item.amount)"></td></tr>
+              <tr><th scope="row">Reason</th><td x-text="detail.item.reason"></td></tr>
+              <tr><th scope="row">Status</th><td x-text="refundStatusText(detail.item)"></td></tr>
+              <tr><th scope="row">Fee ledger</th><td><a :href="refundLink()">Open the fee ledger</a></td></tr>
+            </tbody>
+          </table>
+        </template>
+
+        <template x-if="detail.state === 'ready' && chosen.kind === 'reversal'">
+          <div>
+            <table>
+              <tbody>
+                <tr><th scope="row">Payment</th><td x-text="rupees(detail.item.amount)"></td></tr>
+                <tr><th scope="row">Value date</th><td x-text="detail.item.value_date"></td></tr>
+                <tr><th scope="row">Narration</th><td x-text="detail.item.narration"></td></tr>
+                <tr><th scope="row">Payer</th><td x-text="detail.item.payer_name"></td></tr>
+                <tr><th scope="row">Bank reference</th><td x-text="detail.item.bank_reference"></td></tr>
+                <tr><th scope="row">Status</th><td x-text="statusText(detail.item)"></td></tr>
+                <tr><th scope="row">Reason given</th><td x-text="detail.item.note"></td></tr>
+              </tbody>
+            </table>
+            <div class="scroll-x">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Application</th>
+                    <th scope="col">Amount</th>
+                    <th scope="col">Receipt</th>
+                    <th scope="col">Fee ledger</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <template x-for="allocation in detail.item.allocations" :key="allocation.id">
+                    <tr>
+                      <td x-text="allocation.application_no"></td>
+                      <td x-text="rupees(allocation.amount)"></td>
+                      <td x-text="allocation.receipt_number ?? ''"></td>
+                      <td><a :href="planLink(allocation)">Open the fee ledger</a></td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </template>
+
+        <form x-show="can.decide" @submit.prevent>
+          <label>Note
+            <textarea name="note" rows="2" maxlength="2000" x-model="decision.note"></textarea>
+          </label>
+          <p>A reason is needed to reject.</p>
+          <p x-show="decision.error" role="alert" class="error" x-text="decision.error"></p>
+          <button type="button" :aria-busy="decision.sending" :disabled="decision.sending" @click="decide('approve')">Approve</button>
+          <button type="button" class="secondary" :aria-busy="decision.sending" :disabled="decision.sending" @click="decide('reject')">Reject</button>
+        </form>
+      </article>
+    </template>
+
+    <p>Waivers are not part of this build.</p>
+  </div>
+</section>
+{% endblock %}

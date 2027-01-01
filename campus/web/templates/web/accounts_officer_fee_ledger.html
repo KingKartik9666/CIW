@@ -1,0 +1,187 @@
+{% extends "web/base.html" %}
+{% load static %}
+{% block title %}Fee ledger{% endblock %}
+{% block screen_script %}<script src="{% static 'web/screens/accounts-officer-fee-ledger.js' %}" defer></script>{% endblock %}
+{% block content %}
+<section x-data="accountsOfficerFeeLedger">
+  <h1>Fee ledger</h1>
+
+  <form @submit.prevent="find()">
+    <label>Student or applicant name, application number or student number
+      <input name="q" maxlength="100" x-model="search.q">
+    </label>
+    <button type="submit" :disabled="search.state === 'loading'">Search</button>
+  </form>
+  <p x-show="search.state === 'loading'" x-cloak aria-busy="true">Searching the fee plans</p>
+  <p x-show="search.state === 'error'" x-cloak role="alert" class="error" x-text="search.error"></p>
+  <p x-show="search.state === 'empty'" x-cloak>No fee plan matches.</p>
+  <div x-show="search.state === 'ready'" x-cloak>
+    <ul>
+      <template x-for="found in search.items" :key="found.fee_plan_id">
+        <li>
+          <span x-text="foundText(found)"></span>
+          <button type="button" @click="openFound(found)">Open</button>
+        </li>
+      </template>
+    </ul>
+    <button type="button" x-show="search.next" @click="findMore()">Show more</button>
+  </div>
+
+  {% include "web/states.html" with loading="Loading the fee ledger" empty="Find a student or an application to open their fee ledger." %}
+
+  <div x-show="state === 'ready'" x-cloak>
+    <template x-if="plan">
+      <div>
+        <h2 x-text="planText()"></h2>
+        <table>
+          <tbody>
+            <tr><th scope="row">Total</th><td x-text="rupees(plan.total)"></td></tr>
+            <tr><th scope="row">Scholarship</th><td x-text="rupees(plan.scholarship)"></td></tr>
+            <tr><th scope="row">Payable</th><td x-text="rupees(plan.payable)"></td></tr>
+            <tr><th scope="row">Deposit</th><td x-text="rupees(plan.deposit)"></td></tr>
+            <tr><th scope="row">Deposit held</th><td x-text="rupees(plan.deposit_held)"></td></tr>
+            <tr><th scope="row">Balance</th><td x-text="rupees(plan.balance)"></td></tr>
+            <tr><th scope="row">Credit on the account</th><td x-text="rupees(plan.credit)"></td></tr>
+          </tbody>
+        </table>
+
+        <h3>Instalments</h3>
+        <div class="scroll-x">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Instalment</th>
+                <th scope="col">Amount</th>
+                <th scope="col">Still due</th>
+                <th scope="col">Due date</th>
+                <th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-for="instalment in plan.instalments" :key="instalment.id">
+                <tr>
+                  <td x-text="instalment.number"></td>
+                  <td x-text="rupees(instalment.amount)"></td>
+                  <td x-text="rupees(instalment.amount_due)"></td>
+                  <td x-text="instalment.due_date"></td>
+                  <td x-text="statusText(instalment)"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </template>
+
+    <h3>Payments</h3>
+    <p x-show="!ledger">Payments and receipts are shown here once the student is enrolled.</p>
+    <template x-if="ledger">
+      <div>
+        <p x-show="ledger.payments.length === 0">No payments yet.</p>
+        <p x-show="reversal.error && !reversal.allocation" role="alert" class="error" x-text="reversal.error"></p>
+        <p x-show="reversal.done" x-text="reversal.done"></p>
+        <template x-for="payment in ledger.payments" :key="payment.payment_id">
+          <article>
+            <p>
+              <span x-text="payment.value_date"></span>:
+              <span x-text="rupees(payment.amount)"></span>,
+              <span x-text="rupees(payment.allocated)"></span> to this plan,
+              <span x-text="statusText(payment)"></span>
+            </p>
+            <div class="scroll-x">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">To</th>
+                    <th scope="col">Amount</th>
+                    <th scope="col">Receipt</th>
+                    <th scope="col">Reversed</th>
+                    <th scope="col" x-show="can.reverse">Correction</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <template x-for="allocation in payment.allocations" :key="allocation.id">
+                    <tr>
+                      <td x-text="instalmentName(allocation.instalment_id)"></td>
+                      <td x-text="rupees(allocation.amount)"></td>
+                      <td x-text="allocation.receipt_number ?? ''"></td>
+                      <td x-text="allocation.reversed_by ? 'Yes' : ''"></td>
+                      <td x-show="can.reverse">
+                        <button type="button" class="secondary" @click="askReversal(allocation)">Request a reversal</button>
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </article>
+        </template>
+
+        <form x-show="reversal.allocation" @submit.prevent="requestReversal()">
+          <h4>Request a reversal</h4>
+          <p>The finance head decides it. Nothing changes until then.</p>
+          <label>Reason
+            <textarea name="reason" rows="2" maxlength="1000" x-model="reversal.reason"></textarea>
+          </label>
+          <p x-show="reversal.error" role="alert" class="error" x-text="reversal.error"></p>
+          <button type="submit" :aria-busy="reversal.sending" :disabled="reversal.sending">Request a reversal</button>
+        </form>
+
+        <h3>Receipts</h3>
+        <p x-show="ledger.receipts.length === 0">No receipts yet.</p>
+        <ul>
+          <template x-for="receipt in ledger.receipts" :key="receipt.number">
+            <li>
+              <span x-text="receipt.number"></span>:
+              <span x-text="rupees(receipt.amount)"></span>,
+              <span x-text="shortTime(receipt.issued_at)"></span>
+            </li>
+          </template>
+        </ul>
+      </div>
+    </template>
+
+    <h3>Refund requests</h3>
+    <p x-show="refunds.items.length === 0">No refund has been requested for this plan.</p>
+    <div class="scroll-x" x-show="refunds.items.length > 0">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Requested</th>
+            <th scope="col">Amount</th>
+            <th scope="col">Reason</th>
+            <th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="item in refunds.items" :key="item.id">
+            <tr>
+              <td x-text="shortTime(item.created_at)"></td>
+              <td x-text="rupees(item.amount)"></td>
+              <td x-text="item.reason"></td>
+              <td x-text="statusText(item)"></td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+    <button type="button" x-show="refunds.next" @click="moreRefunds()">Show more</button>
+
+    <form x-show="can.refund" @submit.prevent="requestRefund()">
+      <h4>Request a refund</h4>
+      <p>The finance head decides it.</p>
+      <label>Amount
+        <input name="amount" inputmode="decimal" x-model="refund.amount">
+      </label>
+      <label>Reason
+        <textarea name="reason" rows="2" maxlength="1000" x-model="refund.reason"></textarea>
+      </label>
+      <p x-show="refund.error" role="alert" class="error" x-text="refund.error"></p>
+      <p x-show="refund.done" x-text="refund.done"></p>
+      <button type="submit" :aria-busy="refund.sending" :disabled="refund.sending">Request a refund</button>
+    </form>
+
+    <p>Not available yet: receipt files and the accounting journal, refund payouts and waivers.</p>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,229 @@
+{% extends "web/base.html" %}
+{% load static %}
+{% block title %}Timetable studio{% endblock %}
+{% block screen_script %}<script src="{% static 'web/screens/timetable-coordinator-studio.js' %}" defer></script>{% endblock %}
+{% block content %}
+<section x-data="timetableCoordinatorStudio">
+  <h1>Timetable studio</h1>
+  <form @submit.prevent="show()">
+    <label>Term
+      <input name="term" x-model="term" list="studio-terms">
+    </label>
+    <datalist id="studio-terms">
+      <template x-for="each in terms" :key="each"><option x-text="each"></option></template>
+    </datalist>
+    <button type="submit" :disabled="state === 'loading'">Show</button>
+  </form>
+  <p x-show="can.edit" x-cloak>
+    <button type="button" :disabled="action.sending" @click="createDraft()">Create a draft</button>
+  </p>
+  {# The words of every action of the coordinator, also while the term has no version. #}
+  <p x-show="action.error" x-cloak role="alert" class="error" x-text="action.error"></p>
+  <p x-show="action.done" x-cloak aria-live="polite" x-text="action.done"></p>
+
+  {% include "web/states.html" with loading="Loading the timetable versions" empty="No timetable version exists for this term yet." %}
+
+  <div x-show="state === 'ready'" x-cloak>
+    <template x-if="opened !== null">
+      <div>
+        <p x-text="breadcrumb()"></p>
+        <label>Version
+          <select name="version" @change="pickVersion($event.target.value)">
+            <template x-for="(item, index) in versions" :key="item.id">
+              <option :value="index" :selected="isOpen(item)" x-text="versionChoice(item)"></option>
+            </template>
+          </select>
+        </label>
+        <button type="button" x-show="versionsCursor !== null" :disabled="action.sending" @click="moreVersions()">Show more</button>
+        <p x-show="noteText()" x-text="noteText()"></p>
+        <p x-show="waitingText()" x-text="waitingText()"></p>
+        <p x-show="!can.publish">Only the registrar can publish.</p>
+
+        <div x-show="can.edit">
+          <button type="button" :disabled="action.sending" @click="check()">Check</button>
+          <button type="button" :disabled="action.sending" :aria-busy="action.sending" @click="generate()">Generate</button>
+          <button type="button" :disabled="action.sending" @click="submit()">Submit</button>
+        </div>
+        <p x-show="job.text" aria-live="polite" x-text="job.text"></p>
+        <p x-show="job.note" x-text="job.note"></p>
+        <button type="button" x-show="job.id !== ''" @click="checkAgain()">Check again</button>
+        <ul x-show="unplaced.length > 0">
+          <template x-for="(item, index) in unplaced" :key="index">
+            <li x-text="unplacedText(item)"></li>
+          </template>
+        </ul>
+
+        {# Weekly grid in the centre, conflicts and repair on the right when both fit (1440 px: 40 + 1.5 + 18 of 60rem), below otherwise (F05). #}
+        <div style="display: flex; flex-wrap: wrap; gap: 1.5rem">
+          <div style="flex: 3 1 40rem; min-width: 0">
+            <fieldset>
+              <legend>View by section, teacher or room</legend>
+              <select name="view" @change="pickView($event.target.value)">
+                <option value="">The whole version</option>
+                <option value="section">Section</option>
+                <option value="teacher">Teacher</option>
+                <option value="room">Room</option>
+              </select>
+              <select name="view_record" x-show="view !== ''" @change="pickViewRecord($event.target.value)">
+                <option value="">Choose one</option>
+                <template x-for="(choice, index) in viewChoices()" :key="choice.id">
+                  <option :value="index" x-text="choice.name"></option>
+                </template>
+              </select>
+              <label>
+                <input type="checkbox" name="only_conflicts" x-model="onlyConflicts">
+                Only conflicts
+              </label>
+            </fieldset>
+            <p x-show="meetings.length === 0">Add sections and courses, then generate</p>
+            <p x-show="onlyConflicts && shown().length === 0">No meeting is in conflict.</p>
+            <div class="scroll-x" x-show="shown().length > 0">
+              {# Narrower than app.css's 44rem and with small cell padding, so five days fit the column at 1440 (F05); a phone scrolls inside the box. #}
+              <table style="min-width: 36rem">
+                <thead>
+                  <tr>
+                    <th scope="col" style="padding: 0.25rem">Period</th>
+                    <template x-for="day in days()" :key="day">
+                      <th scope="col" style="padding: 0.25rem" :style="dayStyle()" x-text="dayName(day)"></th>
+                    </template>
+                  </tr>
+                </thead>
+                <tbody>
+                  <template x-for="period in periods()" :key="period">
+                    <tr>
+                      <th scope="row" style="padding: 0.25rem" x-text="periodName(period)"></th>
+                      <template x-for="day in days()" :key="day">
+                        <td style="padding: 0.25rem">
+                          <template x-for="meeting in cell(day, period)" :key="meeting.id">
+                            <button type="button" class="meeting" style="width: 100%; padding: 0.25rem; text-align: left; font-size: 0.85rem" :style="cardStyle(meeting)" @click="choose(meeting)">
+                              <span x-show="inConflict(meeting)" aria-hidden="true">&#9888;</span>
+                              <template x-for="(line, index) in cardLines(meeting)" :key="index">
+                                <span style="display: block" x-text="line"></span>
+                              </template>
+                            </button>
+                          </template>
+                        </td>
+                      </template>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div style="flex: 1 1 18rem; min-width: 0">
+            <template x-if="chosen !== null">
+              <article>
+                <h2>Chosen meeting</h2>
+                <template x-for="(line, index) in cardLines(chosen)" :key="index">
+                  <p x-text="line"></p>
+                </template>
+                <ul>
+                  <template x-for="(conflict, index) in chosenConflicts()" :key="index">
+                    <li x-text="conflictText(conflict)"></li>
+                  </template>
+                </ul>
+                <div x-show="can.edit">
+                  <button type="button" :disabled="action.sending" @click="setLock()" x-text="lockLabel()"></button>
+                  <h3>Possible cells</h3>
+                  <p x-show="cellsPart.state === 'loading'" aria-busy="true">Looking for places</p>
+                  <p x-show="cellsPart.state === 'error'" role="alert" class="error" x-text="cellsPart.error"></p>
+                  <p x-show="cellsPart.state === 'empty'">No cell is allowed for this meeting.</p>
+                  <ul x-show="cellsPart.state === 'ready'">
+                    <template x-for="(cell, index) in cells" :key="index">
+                      <li>
+                        <span x-text="cellText(cell)"></span>
+                        <button type="button" :disabled="action.sending" @click="move(cell)">Move here</button>
+                      </li>
+                    </template>
+                  </ul>
+                </div>
+                <button type="button" @click="closePanel()">Close</button>
+              </article>
+            </template>
+
+            <h2>Conflicts</h2>
+            <p x-show="conflicts.length === 0">No conflicts are recorded for this version.</p>
+            <ul>
+              <template x-for="(conflict, index) in conflicts" :key="index">
+                <li>
+                  <label x-show="can.edit">
+                    <input type="checkbox" name="pick" :checked="isPicked(index)" @change="togglePick(index)">
+                    Pick for the repair
+                  </label>
+                  <strong x-text="conflictText(conflict)"></strong>
+                  <ul>
+                    <template x-for="(name, place) in conflictMeetings(conflict)" :key="place">
+                      <li x-text="name"></li>
+                    </template>
+                  </ul>
+                </li>
+              </template>
+            </ul>
+            <form x-show="can.edit" @submit.prevent="repair()">
+              <label>
+                <input type="checkbox" name="allow_split" x-model="allowSplit">
+                Allow splitting a section into laboratory groups
+              </label>
+              <label>Maximum changes (blank: no maximum)
+                <input type="number" name="max_changes" min="0" x-model="maxChanges">
+              </label>
+              <button type="submit" :disabled="action.sending || picked.length === 0">Repair selected</button>
+            </form>
+            <template x-for="(problem, index) in problems" :key="index">
+              <p x-text="problemText(problem)"></p>
+            </template>
+
+            <section x-show="can.publish">
+              <h2>Registrar's decision</h2>
+              <p x-show="approval === null">No approval is waiting for this version.</p>
+              <div x-show="approval !== null">
+                <label>Note (optional)
+                  <textarea name="note" rows="2" x-model="note"></textarea>
+                </label>
+                <button type="button" :disabled="decision.sending" @click="decide('approve')">Approve</button>
+                <button type="button" :disabled="decision.sending" @click="decide('reject')">Reject</button>
+              </div>
+              <p x-show="decision.error" role="alert" class="error" x-text="decision.error"></p>
+              <p x-show="decision.done" x-text="decision.done"></p>
+              <p x-show="noticesLink !== ''">Published. <a :href="noticesLink">Open Staff notices</a> to see the prepared notice.</p>
+            </section>
+
+            <h2>Change list</h2>
+            <label>Compare with
+              <select name="compare_with" @change="pickCompare($event.target.value)">
+                <option value="" :selected="compareWith === ''">The baseline</option>
+                <template x-for="(item, index) in compareChoices()" :key="item.id">
+                  <option :value="index" :selected="item.id === compareWith" x-text="versionChoice(item)"></option>
+                </template>
+              </select>
+            </label>
+            <button type="button" :disabled="comparePart.state === 'loading'" @click="compare()">Compare versions</button>
+            <p x-show="comparePart.state === 'loading'" aria-busy="true">Comparing versions</p>
+            <p x-show="comparePart.state === 'error'" role="alert" class="error" x-text="comparePart.error"></p>
+            <template x-if="comparison !== null">
+              <div>
+                <p x-text="comparedText()"></p>
+                <p x-text="changedText()"></p>
+                <p x-show="comparePart.state === 'empty'">No meeting differs.</p>
+                <h3>Before (removed)</h3>
+                <ul>
+                  <template x-for="meeting in comparison.removed" :key="meeting.id">
+                    <li x-text="changeLine(meeting)"></li>
+                  </template>
+                </ul>
+                <h3>After (added)</h3>
+                <ul>
+                  <template x-for="meeting in comparison.added" :key="meeting.id">
+                    <li x-text="changeLine(meeting)"></li>
+                  </template>
+                </ul>
+              </div>
+            </template>
+          </div>
+        </div>
+      </div>
+    </template>
+  </div>
+</section>
+{% endblock %}

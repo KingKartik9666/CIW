@@ -1,0 +1,38 @@
+# Project-local tools, caches and scratch files (owner rule: nothing on C:, nothing secret in git)
+# Of .tools only the five setup scripts are in git (owner answer of 31 Dec 2026, TR-NFR-06);
+# the tools, the database, the caches and .tools/secrets stay on each machine.
+.venv/
+/.tools/*
+!/.tools/env.ps1
+!/.tools/env.sh
+!/.tools/install-tools.ps1
+!/.tools/start-services.ps1
+!/.tools/stop-services.ps1
+.tmp/
+.remember/
+
+# Secrets and machine-local settings (TR-SEC-10)
+.env
+.claude/settings.local.json
+.claude/worktrees/
+
+# Python and tool caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.import_linter_cache/
+
+# Coverage output
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+
+# Uploaded files never live in the repository (TR-SEC-06)
+media/
+uploads/
+
+*.log

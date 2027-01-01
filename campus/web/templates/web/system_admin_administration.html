@@ -1,0 +1,412 @@
+{% extends "web/base.html" %}
+{% load static %}
+{% block title %}Administration and audit history{% endblock %}
+{% block screen_script %}<script src="{% static 'web/screens/system-admin-administration.js' %}" defer></script>{% endblock %}
+{% block content %}
+{# PRD CI-S8. The tabs follow the permissions in /me; the API decides. #}
+<section x-data="systemAdminAdministration">
+  <h1>Administration and audit history</h1>
+  {% include "web/states.html" with loading="Loading your tabs" empty="Your role has no tab on this screen." %}
+
+  <div x-show="state === 'ready'" x-cloak>
+    <nav aria-label="Tabs">
+      <ul style="flex-wrap: wrap">
+        <template x-for="each in tabs" :key="each.key">
+          <li>
+            <button type="button" :class="tab === each.key ? '' : 'outline'" :aria-current="tab === each.key" @click="tab = each.key" x-text="each.title"></button>
+          </li>
+        </template>
+      </ul>
+    </nav>
+
+    <template x-if="tab === 'users'">
+      <section x-data="adminUsers">
+        <h2>Users</h2>
+        <form @submit.prevent="search()">
+          <label>Status
+            <select x-model="status">
+              <option value="">Any status</option>
+              <template x-for="choice in statusChoices" :key="choice">
+                <option :value="choice" x-text="words(choice)"></option>
+              </template>
+            </select>
+          </label>
+          <label>Role
+            <select x-model="role">
+              <option value="">Any role</option>
+              <template x-for="choice in roleChoices" :key="choice.value">
+                <option :value="choice.value" x-text="choice.name"></option>
+              </template>
+            </select>
+          </label>
+          <label>Name or email
+            <input type="search" x-model="q">
+          </label>
+          <button type="submit">Search</button>
+        </form>
+
+        {% include "web/states.html" with loading="Loading users" empty="No users match." %}
+        <div x-show="state === 'ready'" x-cloak>
+          <div class="scroll-x">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Email</th>
+                  <th scope="col">Name</th>
+                  <th scope="col">Roles</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Valid until</th>
+                  <th scope="col">Department</th>
+                  <th scope="col"></th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="user in items" :key="user.id">
+                  <tr>
+                    <td x-text="user.email"></td>
+                    <td x-text="user.full_name"></td>
+                    <td x-text="roleNames(user)"></td>
+                    <td x-text="words(user.status)"></td>
+                    <td x-text="shortTime(user.valid_until)"></td>
+                    <td x-text="user.department ?? ''"></td>
+                    <td>
+                      <button type="button" class="outline" @click="choose(user)">Change</button>
+                      <a :href="historyLink(user)">History</a>
+                    </td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+          <button type="button" class="secondary" x-show="next_cursor" @click="more()">Show more</button>
+        </div>
+
+        <section x-show="selected !== null" x-cloak x-ref="changePanel">
+          <h3 x-text="selected ? 'Change ' + (selected.full_name || selected.email) : ''"></h3>
+          <form @submit.prevent="changeRoles()">
+            <fieldset>
+              <legend>Roles</legend>
+              <template x-for="choice in roleChoices" :key="choice.value">
+                <label><input type="checkbox" :value="choice.value" x-model="change.roles"> <span x-text="choice.name"></span></label>
+              </template>
+            </fieldset>
+            <button type="submit" :disabled="change.sending">Change role</button>
+          </form>
+          <form @submit.prevent="saveDepartment()">
+            <label>Department
+              <input maxlength="100" x-model="change.department">
+            </label>
+            <button type="submit" :disabled="change.sending">Save department</button>
+          </form>
+          <form @submit.prevent="setEnd()">
+            <label>Valid until
+              <input type="datetime-local" required x-model="change.valid_until">
+            </label>
+            <button type="submit" :disabled="change.sending">Set end date</button>
+            <button type="button" class="secondary" :disabled="change.sending" @click="removeEnd()">Remove end date</button>
+          </form>
+          <button type="button" class="contrast" :disabled="change.sending" @click="switchStatus()" x-text="selected ? statusAction() : ''"></button>
+          {# The words: Disable for an active user, Enable for a disabled one (PC1). #}
+        </section>
+        <p x-show="change.error" x-cloak role="alert" class="error" x-text="change.error"></p>
+        <p x-show="change.done" x-cloak role="status" x-text="change.done"></p>
+
+        <h3>Invite</h3>
+        <form @submit.prevent="sendInvite()">
+          <label>Email
+            <input type="email" maxlength="254" autocomplete="off" x-model="invite.email">
+          </label>
+          <label>Full name
+            <input maxlength="200" autocomplete="off" x-model="invite.full_name">
+          </label>
+          <fieldset>
+            <legend>Roles</legend>
+            <template x-for="choice in roleChoices" :key="choice.value">
+              <label><input type="checkbox" :value="choice.value" x-model="invite.roles"> <span x-text="choice.name"></span></label>
+            </template>
+          </fieldset>
+          <label>First password
+            <input type="password" autocomplete="new-password" x-model="invite.password">
+          </label>
+          <label>Valid until (optional)
+            <input type="datetime-local" x-model="invite.valid_until">
+          </label>
+          <label>Department (optional)
+            <input maxlength="100" x-model="invite.department">
+          </label>
+          <p x-show="invite.error" x-cloak role="alert" class="error" x-text="invite.error"></p>
+          <p x-show="invite.done" x-cloak role="status" x-text="invite.done"></p>
+          <button type="submit" :aria-busy="invite.sending" :disabled="invite.sending">Invite</button>
+        </form>
+      </section>
+    </template>
+
+    <template x-if="tab === 'programmes'">
+      <section x-data="adminProgrammes">
+        <h2>Programmes</h2>
+        <p>Programmes, intakes and sections change through an import file or the Django admin site.</p>
+        {% include "web/states.html" with loading="Loading programmes" empty="No programme yet." %}
+        <div x-show="state === 'ready'" x-cloak>
+          <div class="scroll-x">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Code</th>
+                  <th scope="col">Programme</th>
+                  <th scope="col">Department</th>
+                  <th scope="col">Intakes</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="programme in items" :key="programme.id">
+                  <tr>
+                    <td x-text="programme.code"></td>
+                    <td x-text="programme.name"></td>
+                    <td x-text="departmentName(programme)"></td>
+                    <td>
+                      <template x-for="intake in programme.intakes" :key="intake.id">
+                        <p>
+                          <span x-text="intake.label + (intake.is_open ? ' (open)' : ' (closed)')"></span>
+                          <button type="button" class="outline" @click="showSections(intake)">Show sections</button>
+                        </p>
+                      </template>
+                    </td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+          <button type="button" class="secondary" x-show="next_cursor" @click="more()">Show more</button>
+        </div>
+
+        <section x-show="sections.intake !== null" x-cloak>
+          <h3 x-text="sections.intake ? 'Sections of ' + sections.intake.label : ''"></h3>
+          <div x-data="adminPart(sections)">
+            {% include "web/states.html" with loading="Loading sections" empty="No section in this intake." %}
+          </div>
+          <div x-show="sections.state === 'ready'" x-cloak class="scroll-x">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Section</th>
+                  <th scope="col">Capacity</th>
+                  <th scope="col">Enrolled</th>
+                  <th scope="col">Seats held</th>
+                  <th scope="col">Free seats</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="section in sections.items" :key="section.id">
+                  <tr>
+                    <td x-text="section.name"></td>
+                    <td x-text="section.capacity"></td>
+                    <td x-text="section.enrolled"></td>
+                    <td x-text="section.active_holds"></td>
+                    <td x-text="section.free_seats"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+            <button type="button" class="secondary" x-show="sections.next_cursor" @click="moreSections()">Show more</button>
+          </div>
+        </section>
+
+        <section x-show="canImport" x-cloak>
+          <h3>Import a CSV file</h3>
+          <form @submit.prevent="upload($event.target)">
+            <label>What the file holds
+              <select x-model="kind" @change="readColumns()" required>
+                <option value="">Choose</option>
+                <template x-for="each in kinds" :key="each">
+                  <option :value="each" x-text="each"></option>
+                </template>
+              </select>
+            </label>
+            <p x-show="columnsText()" x-text="columnsText()"></p>
+            <p x-show="columnsError" x-cloak role="alert" class="error" x-text="columnsError"></p>
+            <label>File (CSV, UTF-8, at most 10 MB)
+              <input type="file" name="file" accept=".csv,text/csv" required>
+            </label>
+            <button type="submit" :aria-busy="importing.sending" :disabled="importing.sending">Import</button>
+          </form>
+          <p x-show="importing.error" x-cloak role="alert" class="error" x-text="importing.error"></p>
+          <div x-show="job !== null" x-cloak>
+            <p role="status" x-text="jobWords()"></p>
+            <p x-show="note" x-text="note"></p>
+            <div x-show="problems().length > 0" class="scroll-x">
+              <table>
+                <thead>
+                  <tr><th scope="col">Row</th><th scope="col">Column</th><th scope="col">Problem</th></tr>
+                </thead>
+                <tbody>
+                  <template x-for="(problem, index) in problems()" :key="index">
+                    <tr>
+                      <td x-text="problem.row"></td>
+                      <td x-text="problem.column"></td>
+                      <td x-text="problem.problem"></td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+            <button type="button" class="secondary" :disabled="importing.sending" @click="checkAgain()">Check again</button>
+          </div>
+        </section>
+      </section>
+    </template>
+
+    <template x-if="tab === 'fee-structures'">
+      <section x-data="adminFeeStructures">
+        <h2>Fee structures</h2>
+        <p>Approved fee structures only.</p>
+        {% include "web/states.html" with loading="Loading fee structures" empty="No approved fee structure yet." %}
+        <div x-show="state === 'ready'" x-cloak>
+          <div class="scroll-x">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Fee structure</th>
+                  <th scope="col">Total</th>
+                  <th scope="col">Scholarship</th>
+                  <th scope="col">Instalments</th>
+                  <th scope="col">Later due dates</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="row in items" :key="row.id">
+                  <tr>
+                    <td x-text="row.name"></td>
+                    <td x-text="total(row)"></td>
+                    <td x-text="scholarship(row)"></td>
+                    <td x-text="shares(row)"></td>
+                    <td x-text="dueDates(row)"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+          <button type="button" class="secondary" x-show="next_cursor" @click="more()">Show more</button>
+        </div>
+      </section>
+    </template>
+
+    <template x-if="tab === 'rules'">
+      <section x-data="adminRules">
+        <h2>Rules</h2>
+        <p>Policy settings, read only.</p>
+        {% include "web/states.html" with loading="Loading rules" empty="No policy settings yet." %}
+        <div x-show="state === 'ready'" x-cloak>
+          <div class="scroll-x">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Rule</th>
+                  <th scope="col">Value</th>
+                  <th scope="col">Source</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Approved</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="(row, index) in items" :key="index">
+                  <tr>
+                    <td x-text="words(row.key)"></td>
+                    <td>
+                      <template x-for="(line, number) in valueLines(row)" :key="number">
+                        <div x-text="line"></div>
+                      </template>
+                    </td>
+                    <td x-text="row.source"></td>
+                    <td x-text="words(row.status)"></td>
+                    <td x-text="shortTime(row.approved_at)"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+          <button type="button" class="secondary" x-show="next_cursor" @click="more()">Show more</button>
+        </div>
+      </section>
+    </template>
+
+    <template x-if="tab === 'history'">
+      <section x-data="adminHistory">
+        <h2>History</h2>
+        <form @submit.prevent="search()">
+          <label>Record (the id of the record)
+            <input autocomplete="off" x-model="record">
+          </label>
+          <label>Person (a user id)
+            <input autocomplete="off" x-model="actor">
+          </label>
+          <label>Office
+            <select x-model="office">
+              <option value="">Any office</option>
+              <template x-for="choice in officeChoices" :key="choice.value">
+                <option :value="choice.value" x-text="choice.name"></option>
+              </template>
+            </select>
+            <small>The role the person holds today; a job or the AI has no office.</small>
+          </label>
+          <label>From
+            <input type="datetime-local" x-model="from">
+          </label>
+          <label>Until (not included)
+            <input type="datetime-local" x-model="to">
+          </label>
+          <button type="submit">Show history</button>
+        </form>
+
+        <p x-show="state === 'ready' && !searched" x-cloak>Enter a record id to see its history.</p>
+        {% include "web/states.html" with loading="Loading the history" empty="No events for this filter" %}
+        <div x-show="state === 'ready' && searched" x-cloak>
+          <div class="scroll-x">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">When</th>
+                  <th scope="col">Who</th>
+                  <th scope="col">Action</th>
+                  <th scope="col">Record</th>
+                  <th scope="col">Changes</th>
+                  <th scope="col">Reason</th>
+                  <th scope="col">Request</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="event in items" :key="event.id">
+                  <tr>
+                    <td x-text="shortTime(event.occurred_at)"></td>
+                    <td x-text="who(event)"></td>
+                    <td x-text="words(event.action)"></td>
+                    <td x-text="words(event.object_type)"></td>
+                    <td>
+                      <template x-for="(line, number) in changesLines(event)" :key="number">
+                        <div x-text="line"></div>
+                      </template>
+                    </td>
+                    <td x-text="event.reason ?? ''"></td>
+                    <td x-text="event.request_id"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+          <button type="button" class="secondary" x-show="next_cursor" @click="more()">Show more</button>
+        </div>
+
+        <form x-show="canExport" x-cloak @submit.prevent="exportHistory()">
+          <h3>Export history</h3>
+          <p>The export takes the filters above: a record, or both dates.</p>
+          <label>Purpose (required)
+            <input maxlength="500" required x-model="exporting.purpose">
+          </label>
+          <p x-show="exporting.error" x-cloak role="alert" class="error" x-text="exporting.error"></p>
+          <p x-show="exporting.done" x-cloak role="status" x-text="exporting.done"></p>
+          <button type="submit" :aria-busy="exporting.sending" :disabled="exporting.sending">Export history</button>
+        </form>
+      </section>
+    </template>
+  </div>
+</section>
+{% endblock %}

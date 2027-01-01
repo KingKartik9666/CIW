@@ -1,0 +1,120 @@
+{% extends "web/base.html" %}
+{% load static %}
+{% block title %}Guardian portal{% endblock %}
+{% block screen_script %}<script src="{% static 'web/screens/guardian-portal.js' %}" defer></script>{% endblock %}
+{% block content %}
+{# CI-S6: one column, cards in order of importance, plain words and large text (PC7). #}
+<section x-data="guardianPortal" class="plain">
+  <h1>Guardian portal</h1>
+  {% include "web/states.html" with loading="Loading the names of your children" empty="No student is linked to your account yet. Please ask the office." %}
+
+  <div x-show="state === 'ready'" x-cloak>
+    <div x-show="several()">
+      <p>Choose a child:</p>
+      <template x-for="child in children" :key="child.student_id">
+        <button type="button" @click="choose(child)" x-text="child.full_name"></button>
+      </template>
+    </div>
+
+    <template x-if="chosen">
+      <div>
+        <h2 x-text="chosen.full_name"></h2>
+        <p>You are linked as: <span x-text="chosen.relation"></span></p>
+      </div>
+    </template>
+
+    <div x-data="guardianChild" @child-chosen.window="load($event.detail)" @consent-saved="reload()">
+      <p x-show="state === 'error'" x-cloak>We cannot show fees at the moment. Please try again later</p>
+      {% include "web/states.html" with loading="Loading the cards" %}
+      <div x-show="state === 'ready'" x-cloak>
+        <template x-if="page">
+          <div>
+            <p x-show="pausedNote()" x-text="pausedNote()"></p>
+            <article>
+              <h3>Fees</h3>
+              <p x-show="page.fees === null" x-text="feesNote()"></p>
+              <template x-if="page.fees">
+                <div>
+                  <p>Still to pay: <strong x-text="money(page.fees.balance)"></strong></p>
+                  <p>Fees after scholarship: <span x-text="money(page.fees.payable)"></span></p>
+                  <h4>Instalments</h4>
+                  <ul>
+                    <template x-for="instalment in page.fees.instalments" :key="instalment.id">
+                      <li x-text="instalmentLine(instalment)"></li>
+                    </template>
+                  </ul>
+                  <h4>Payments</h4>
+                  <p x-show="page.fees.payments.length === 0">No payment is recorded yet.</p>
+                  <ul>
+                    <template x-for="payment in page.fees.payments" :key="payment.payment_id">
+                      <li x-text="paymentLine(payment)"></li>
+                    </template>
+                  </ul>
+                  <h4>Receipts</h4>
+                  <p x-show="page.fees.receipts.length === 0">No receipt yet.</p>
+                  <ul>
+                    <template x-for="receipt in page.fees.receipts" :key="receipt.number">
+                      <li x-text="receiptLine(receipt)"></li>
+                    </template>
+                  </ul>
+                </div>
+              </template>
+            </article>
+
+            <article>
+              <h3>Timetable</h3>
+              <p x-show="page.timetable === null" x-text="timetableNote()"></p>
+              <template x-if="page.timetable">
+                <div>
+                  <p x-text="versionName(page.timetable)"></p>
+                  <p x-show="page.timetable.meetings.length === 0">No classes in the published timetable.</p>
+                  <ul>
+                    <template x-for="(meeting, index) in page.timetable.meetings" :key="index">
+                      <li x-text="meetingLine(meeting)"></li>
+                    </template>
+                  </ul>
+                </div>
+              </template>
+            </article>
+
+            <details>
+              <summary>Change what I receive</summary>
+              <div x-data="guardianConsentText">
+                {% include "web/states.html" with loading="Loading what we tell you" empty="The notice text is not available." %}
+                <p x-show="state === 'ready'" x-cloak x-text="text"></p>
+              </div>
+              <div x-data="guardianChoices">
+                <template x-for="consent in page.consents" :key="consent.topic">
+                  <p>
+                    <strong x-text="topicName(consent.topic)"></strong>:
+                    <span x-text="stateName(consent)"></span>
+                    <button type="button" :disabled="sending" @click="toggle(page.link_id, consent)" x-text="buttonName(consent)"></button>
+                  </p>
+                </template>
+                <p x-show="error" x-cloak role="alert" class="error" x-text="error"></p>
+                <p x-show="done" x-cloak x-text="done"></p>
+              </div>
+            </details>
+          </div>
+        </template>
+      </div>
+    </div>
+  </div>
+
+  {# The account's messages (OQ-8): they show whether or not a child is listed. #}
+  <article x-data="guardianNotices">
+    <h2>Messages to you</h2>
+    {% include "web/states.html" with loading="Loading your messages" empty="No messages" %}
+    <div x-show="state === 'ready'" x-cloak>
+      <template x-for="(item, index) in items" :key="index">
+        <div>
+          <h3 x-text="item.subject"></h3>
+          <p><small x-text="sentTime(item)"></small></p>
+          <p x-text="item.body"></p>
+        </div>
+      </template>
+      <button type="button" x-show="next !== null" @click="more()">Show more</button>
+    </div>
+  </article>
+</section>
+{% endblock %}

@@ -1,0 +1,289 @@
+{% extends "web/base.html" %}
+{% load static %}
+{% block title %}Payment matching{% endblock %}
+{% block screen_script %}<script src="{% static 'web/screens/accounts-officer-payment-matching.js' %}" defer></script>{% endblock %}
+{% block content %}
+<section x-data="accountsOfficerPaymentMatching" @statement-imported="show()">
+  <h1>Payment matching</h1>
+  <p x-show="can.known && !can.edit" x-cloak>Finance head can view. Only accounts officers can match.</p>
+
+  <template x-if="can.import">
+    <details>
+      <summary>Import a bank statement</summary>
+      <form x-data="statementImport" @submit.prevent="submit($event)">
+        <p x-show="accounts.state === 'loading'" aria-busy="true">Loading the bank accounts</p>
+        <p x-show="accounts.state === 'error'" role="alert" class="error" x-text="accounts.error"></p>
+        <p x-show="accounts.state === 'empty'">No bank account is set up.</p>
+        <label>Bank account
+          <select name="bank_account_id" required>
+            <template x-for="(account, index) in accounts.items" :key="account.id">
+              <option :value="index" x-text="account.name"></option>
+            </template>
+          </select>
+        </label>
+        <label>Statement file (CSV)
+          <input type="file" name="file" accept=".csv,text/csv" required>
+        </label>
+        <label>Opening balance <input name="opening_balance" inputmode="decimal" required></label>
+        <label>Closing balance <input name="closing_balance" inputmode="decimal" required></label>
+        <p x-show="running" aria-busy="true">Scoring the statement lines</p>
+        <p x-show="note" x-text="note"></p>
+        <p x-show="error" role="alert" class="error" x-text="error"></p>
+        <p x-show="done" x-text="done"></p>
+        <button type="submit" :aria-busy="sending" :disabled="sending">Import</button>
+        <button type="button" class="secondary" x-show="jobId" :disabled="sending" @click="check()">Check again</button>
+      </form>
+    </details>
+  </template>
+
+  <div x-show="act.error || act.done" x-cloak>
+    <p x-show="act.error && !selected" role="alert" class="error" x-text="act.error"></p>
+    <p x-show="act.done" x-text="act.done"></p>
+    <div x-show="enrolment.planId">
+      <p x-show="enrolment.state === 'loading'" aria-busy="true">Reading the enrolment</p>
+      <p x-show="enrolment.state === 'error'" role="alert" class="error" x-text="enrolment.error"></p>
+      <p x-show="enrolment.state === 'ready'" x-text="enrolment.text"></p>
+      <button type="button" @click="checkEnrolment()" :disabled="enrolment.state === 'loading'">Check again</button>
+    </div>
+  </div>
+
+  {# PRD CI-S3 layout: three columns, side by side at 1440 px; they wrap below each other at 768 and 390 px. #}
+  {# A column is about 19rem at 1440, and app.css makes a .scroll-x table at least 44rem. The three tables below drop that minimum (style="min-width: 0", as CI-S5's do, F06): each takes its column's width with its cells wrapped, and its box scrolls sideways only for what still does not fit (browser run 2, B02). #}
+  {# Class "labelled-rows" (app.css, ruling K-111): each row shows as "label: value" lines, the label being the cell's data-label, its column's header. app.css makes the parts blocks, and a browser may then drop their table roles, so each part names its role here (table, rowgroup, row, columnheader, cell) for screen readers. #}
+  <div style="display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-start">
+    <div style="flex: 1 1 18rem; min-width: 0">
+      <h2>Bank lines</h2>
+      <form @submit.prevent="show()">
+        <fieldset>
+          <label>Date from <input type="date" name="value_date_from" x-model="filters.value_date_from"></label>
+          <label>Date to <input type="date" name="value_date_to" x-model="filters.value_date_to"></label>
+          <label>Amount at least <input name="amount_min" inputmode="decimal" x-model="filters.amount_min"></label>
+          <label>Amount at most <input name="amount_max" inputmode="decimal" x-model="filters.amount_max"></label>
+          <label>Score at least <input type="number" name="min_score" x-model="filters.min_score"></label>
+          <label>Age at least (days) <input type="number" name="age_min" x-model="filters.age_min"></label>
+        </fieldset>
+        <button type="submit" :disabled="state === 'loading'">Show</button>
+      </form>
+
+      {% include "web/states.html" with loading="Loading the bank lines" %}
+      <p x-show="state === 'empty'" x-cloak x-text="emptyText()"></p>
+
+      <div x-show="state === 'ready'" x-cloak>
+        <p>Open a line to see its candidates. With the table chosen, the arrow keys or J and K open the next or the previous line.</p>
+        <div class="scroll-x" tabindex="0" @keydown.down.prevent="nextLine()" @keydown.up.prevent="previousLine()" @keydown.j="nextLine()" @keydown.k="previousLine()">
+          <table class="labelled-rows" role="table" style="min-width: 0">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th scope="col" role="columnheader">Line</th>
+                <th scope="col" role="columnheader">Value date</th>
+                <th scope="col" role="columnheader">Amount</th>
+                <th scope="col" role="columnheader">Narration</th>
+                <th scope="col" role="columnheader">Payer</th>
+                <th scope="col" role="columnheader">Bank reference</th>
+                <th scope="col" role="columnheader">Status</th>
+                <th scope="col" role="columnheader">Note</th>
+                <th scope="col" role="columnheader">Age (days)</th>
+                <th scope="col" role="columnheader">Top score</th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              <template x-for="line in lines" :key="line.id">
+                <tr role="row" :aria-current="selected === line">
+                  <td data-label="Line" role="cell"><button type="button" @click="select(line)">Open</button></td>
+                  <td data-label="Value date" role="cell" x-text="line.value_date"></td>
+                  <td data-label="Amount" role="cell" x-text="amountText(line)"></td>
+                  <td data-label="Narration" role="cell" x-text="line.narration"></td>
+                  <td data-label="Payer" role="cell" x-text="line.payer_name"></td>
+                  <td data-label="Bank reference" role="cell" x-text="line.bank_reference"></td>
+                  <td data-label="Status" role="cell" x-text="statusText(line)"></td>
+                  <td data-label="Note" role="cell" x-text="line.note"></td>
+                  <td data-label="Age (days)" role="cell" x-text="line.age_days"></td>
+                  <td data-label="Top score" role="cell" x-text="line.top_score ?? 'No candidate'"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+        <button type="button" x-show="next" @click="more()">Show more</button>
+      </div>
+    </div>
+
+    <div style="flex: 1 1 18rem; min-width: 0">
+      <h2>Candidates</h2>
+      <p x-show="!selected">Open a bank line to see its candidates with their reasons.</p>
+      <div x-show="selected" x-cloak>
+        <p x-text="selectedText()"></p>
+        <p x-show="candidates.state === 'loading'" aria-busy="true">Loading the candidates</p>
+        <p x-show="candidates.state === 'error'" role="alert" class="error" x-text="candidates.error"></p>
+        <p x-show="candidates.state === 'empty'">No candidate for this line. Use Search student.</p>
+        <div x-show="candidates.state === 'ready'" class="scroll-x">
+          <table class="labelled-rows" role="table" style="min-width: 0">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th scope="col" role="columnheader">Plan</th>
+                <th scope="col" role="columnheader">Rank</th>
+                <th scope="col" role="columnheader">Application</th>
+                <th scope="col" role="columnheader">Payer name</th>
+                <th scope="col" role="columnheader">Instalment</th>
+                <th scope="col" role="columnheader">Score</th>
+                <th scope="col" role="columnheader">Points</th>
+                <th scope="col" role="columnheader">Name similarity</th>
+                <th scope="col" role="columnheader">Reasons</th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              <template x-for="candidate in candidates.items" :key="candidate.fee_plan_id">
+                <tr role="row">
+                  <td data-label="Plan" role="cell"><button type="button" @click="choose(candidate)">Show plan</button></td>
+                  <td data-label="Rank" role="cell" x-text="candidate.rank"></td>
+                  <td data-label="Application" role="cell" x-text="candidate.application_no"></td>
+                  <td data-label="Payer name" role="cell" x-text="candidate.payer_name"></td>
+                  <td data-label="Instalment" role="cell" x-text="candidate.instalment_number"></td>
+                  <td data-label="Score" role="cell" x-text="candidate.score"></td>
+                  <td data-label="Points" role="cell" x-text="partsText(candidate)"></td>
+                  <td data-label="Name similarity" role="cell" x-text="similarityText(candidate)"></td>
+                  <td data-label="Reasons" role="cell">
+                    <ul>
+                      <template x-for="reason in candidate.reasons" :key="reason">
+                        <li x-text="reason"></li>
+                      </template>
+                    </ul>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Search student</h3>
+        <form @submit.prevent="find()">
+          <label>Name, application number or student number
+            <input name="q" maxlength="100" x-model="search.q">
+          </label>
+          <button type="submit" :disabled="search.state === 'loading'">Search student</button>
+        </form>
+        <p x-show="search.state === 'loading'" aria-busy="true">Searching the fee plans</p>
+        <p x-show="search.state === 'error'" role="alert" class="error" x-text="search.error"></p>
+        <p x-show="search.state === 'empty'">No fee plan matches.</p>
+        <div x-show="search.state === 'ready'">
+          <ul>
+            <template x-for="found in search.items" :key="found.fee_plan_id">
+              <li>
+                <span x-text="foundText(found)"></span>
+                <button type="button" @click="openFound(found)">Show plan</button>
+              </li>
+            </template>
+          </ul>
+          <button type="button" x-show="search.next" @click="findMore()">Show more</button>
+        </div>
+      </div>
+    </div>
+
+    <div style="flex: 1 1 18rem; min-width: 0">
+      <h2>Fee plan</h2>
+      <p x-show="!selected">Open a bank line, then choose a candidate or use Search student.</p>
+      <div x-show="selected" x-cloak>
+        <p x-show="plan.state === 'loading'" aria-busy="true">Loading the fee plan</p>
+        <p x-show="plan.state === 'error'" role="alert" class="error" x-text="plan.error"></p>
+        <p x-show="plan.state === 'empty'">No fee plan is shown. Choose a candidate or use Search student.</p>
+        <template x-if="plan.state === 'ready' && plan.item">
+          <div>
+            <p x-text="planText()"></p>
+            <table>
+              <tbody>
+                <tr><th scope="row">Total</th><td x-text="planAmount('total')"></td></tr>
+                <tr><th scope="row">Scholarship</th><td x-text="planAmount('scholarship')"></td></tr>
+                <tr><th scope="row">Payable</th><td x-text="planAmount('payable')"></td></tr>
+                <tr><th scope="row">Balance</th><td x-text="planAmount('balance')"></td></tr>
+                <tr><th scope="row">Credit</th><td x-text="planAmount('credit')"></td></tr>
+              </tbody>
+            </table>
+            <div class="scroll-x">
+              <table class="labelled-rows" role="table" style="min-width: 0">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th scope="col" role="columnheader" x-show="can.edit">Match to</th>
+                    <th scope="col" role="columnheader">Instalment</th>
+                    <th scope="col" role="columnheader">Amount</th>
+                    <th scope="col" role="columnheader">Still due</th>
+                    <th scope="col" role="columnheader">Due date</th>
+                    <th scope="col" role="columnheader">Status</th>
+                  </tr>
+                </thead>
+                <tbody role="rowgroup">
+                  <template x-for="instalment in plan.item.instalments" :key="instalment.id">
+                    <tr role="row">
+                      <td data-label="Match to" role="cell" x-show="can.edit">
+                        <button type="button" @click="pick(instalment)">Choose this instalment</button>
+                        <button type="button" class="secondary" @click="addInstalment(instalment)">Add to split</button>
+                      </td>
+                      <td data-label="Instalment" role="cell" x-text="instalment.number"></td>
+                      <td data-label="Amount" role="cell" x-text="rupees(instalment.amount)"></td>
+                      <td data-label="Still due" role="cell" x-text="rupees(instalment.amount_due)"></td>
+                      <td data-label="Due date" role="cell" x-text="instalment.due_date"></td>
+                      <td data-label="Status" role="cell" x-text="statusText(instalment)"></td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+            <button type="button" class="secondary" x-show="can.edit" @click="addCredit()">Add credit on the student's account to split</button>
+
+            <button type="button" x-show="can.contact" @click="showContact()">Show guardian contact</button>
+            <div x-show="contact.open">
+              <p x-show="contact.state === 'loading'" aria-busy="true">Loading the guardian's contact</p>
+              <p x-show="contact.state === 'error'" role="alert" class="error" x-text="contact.error"></p>
+              <p x-show="contact.state === 'empty'">No guardian is linked to this application.</p>
+              <ul x-show="contact.state === 'ready'">
+                <template x-for="(guardian, index) in contact.guardians" :key="index">
+                  <li>
+                    <strong x-text="guardian.full_name"></strong>
+                    (<span x-text="guardian.relation"></span>,
+                    <span x-text="guardian.verified ? 'verified' : 'not verified'"></span>):
+                    <span x-text="guardian.mobile"></span>, <span x-text="guardian.email"></span>
+                  </li>
+                </template>
+              </ul>
+            </div>
+          </div>
+        </template>
+
+        <template x-if="can.edit">
+          <form @submit.prevent>
+            <h3>Match or split</h3>
+            <p x-show="target">Match to <span x-text="target?.label"></span></p>
+            <p x-show="!target">Choose a candidate, or an instalment of the plan shown.</p>
+            <label>Amount to allocate
+              <input name="amount" inputmode="decimal" x-model="amount" @input="allocationChanged()">
+            </label>
+            <p>Allocated amount not above the payment and not above the amount due.</p>
+            <p>Match places the whole payment on the chosen instalment. To place it in parts, use Split.</p>
+            <label>Note
+              <textarea name="note" rows="2" maxlength="1000" x-model="note"></textarea>
+            </label>
+            <button type="button" :aria-busy="act.sending" :disabled="act.sending || !target" @click="match()">Match</button>
+
+            <h4>Split</h4>
+            <p x-show="parts.length === 0">No part yet. Use "Add to split" on an instalment, or add credit, from any plan found by Search student.</p>
+            <template x-for="(part, index) in parts" :key="index">
+              <fieldset>
+                <label><span x-text="part.label"></span>
+                  <input inputmode="decimal" x-model="part.amount" @input="allocationChanged()">
+                </label>
+                <button type="button" class="secondary" @click="removePart(index)">Remove</button>
+              </fieldset>
+            </template>
+            <button type="button" :aria-busy="act.sending" :disabled="act.sending || parts.length === 0" @click="split()">Split</button>
+
+            <h4>Other actions</h4>
+            <button type="button" :disabled="act.sending" @click="notAFee()">Not a fee</button>
+            <button type="button" :disabled="act.sending" @click="askGuardian()">Ask guardian</button>
+            <button type="button" :disabled="act.sending" @click="noteReply()">Note the guardian's reply</button>
+            <p x-show="act.error" role="alert" class="error" x-text="act.error"></p>
+          </form>
+        </template>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
