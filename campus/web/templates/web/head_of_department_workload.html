@@ -32,11 +32,11 @@
               <strong x-text="row.name"></strong>
               <mark x-show="isQualified(row)">Qualified</mark>
               {# Teaching, other duties and free hours, with a line at the limit (CI-M7 J). #}
-              <div style="position: relative; display: flex; height: 1.25rem; margin: 0.5rem 0; border: 1px solid var(--pico-muted-border-color)">
-                <span title="Teaching" style="background: var(--pico-primary-background)" :style="segment(row, 'teaching_hours')"></span>
-                <span title="Other duties" style="background: var(--pico-secondary-background)" :style="segment(row, 'other_duties')"></span>
-                <span title="Free hours" style="background: var(--pico-ins-color); opacity: 0.4" :style="segment(row, 'free_hours')"></span>
-                <span title="Limit" x-show="row.weekly_limit !== null" style="position: absolute; top: -0.3rem; bottom: -0.3rem; width: 3px; margin-left: -3px; background: var(--pico-del-color)" :style="limitLine(row)"></span>
+              <div class="bar" aria-hidden="true">
+                <span class="seg teaching" title="Teaching" :style="segment(row, 'teaching_hours')"></span>
+                <span class="seg duties" title="Other duties" :style="segment(row, 'other_duties')"></span>
+                <span class="seg free" title="Free hours" :style="segment(row, 'free_hours')"></span>
+                <span class="limit" title="Limit" x-show="row.weekly_limit !== null" :style="limitLine(row)"></span>
               </div>
               <small x-text="barText(row)"></small>.
               <small x-text="limitText(row)"></small>
@@ -86,19 +86,19 @@
                 </template>
               </select>
             </label>
-            <p x-show="qualifiedPart.state === 'loading'" aria-busy="true">Looking up qualified teachers</p>
+            <p x-show="qualifiedPart.state === 'loading'" aria-busy="true" class="state">Looking up qualified teachers</p>
             <p x-show="qualifiedPart.state === 'error'" role="alert" class="error" x-text="qualifiedPart.error"></p>
-            <p x-show="qualifiedPart.state === 'empty'" x-text="nobodyQualified()"></p>
+            <p x-show="qualifiedPart.state === 'empty'" x-text="nobodyQualified()" class="state"></p>
             <label>
               <input type="checkbox" name="qualified_only" x-model="qualifiedOnly">
               Qualified only
             </label>
 
-            <p x-show="openPart.state === 'loading'" aria-busy="true">Loading open courses</p>
+            <p x-show="openPart.state === 'loading'" aria-busy="true" class="state">Loading open courses</p>
             <p x-show="openPart.state === 'error'" role="alert" class="error" x-text="openPart.error"></p>
-            <p x-show="openPart.state === 'empty'">All courses have a teacher</p>
+            <p x-show="openPart.state === 'empty'" class="state">All courses have a teacher</p>
             <p x-show="action.error" role="alert" class="error" x-text="action.error"></p>
-            <p x-show="action.done" x-text="action.done"></p>
+            <p class="done" role="status" x-show="action.done" x-text="action.done"></p>
             <div x-show="openPart.state === 'ready'">
               <div class="scroll-x">
                 {# Five columns, the group and the limit folded into other cells, and no 44rem minimum (app.css), so the Assign button shows at 1440 (F06). #}
@@ -107,9 +107,9 @@
                     <tr>
                       <th scope="col">Course</th>
                       <th scope="col">Section and group</th>
-                      <th scope="col">Hours</th>
+                      <th scope="col" class="num">Hours</th>
                       <th scope="col">Proposed teacher</th>
-                      <th scope="col">Assign</th>
+                      <th scope="col" class="actions">Assign</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -117,14 +117,14 @@
                       <tr>
                         <td x-text="row.course_name"></td>
                         <td x-text="sectionAndGroup(row)"></td>
-                        <td x-text="row.course_hours"></td>
+                        <td class="num" x-text="row.course_hours"></td>
                         <td>
                           <span x-text="proposalText(row)"></span>
                           <strong x-show="row.above_limit">Above the limit</strong>
                           <small style="display: block" x-text="limitText(row)"></small>
                         </td>
-                        <td>
-                          <button type="button" x-show="row.teacher_id !== null" :disabled="action.sending" @click="assign(row)" x-text="assignLabel(row)"></button>
+                        <td class="actions">
+                          <button type="button" class="secondary" x-show="row.teacher_id !== null" :disabled="action.sending" @click="assign(row)" x-text="assignLabel(row)"></button>
                         </td>
                       </tr>
                     </template>
@@ -142,8 +142,8 @@
                             <td x-text="row.course_name"></td>
                             <td x-text="groupName(row.group_label)"></td>
                             <td x-text="proposalText(row)"></td>
-                            <td>
-                              <button type="button" x-show="row.teacher_id !== null" :disabled="action.sending" @click="assign(row)" x-text="assignLabel(row)"></button>
+                            <td class="actions">
+                              <button type="button" class="secondary" x-show="row.teacher_id !== null" :disabled="action.sending" @click="assign(row)" x-text="assignLabel(row)"></button>
                             </td>
                           </tr>
                         </template>
@@ -174,7 +174,7 @@
                 <input type="date" name="end_date" x-model="exceptionEnd">
               </label>
               <p x-show="exceptionForm.error" role="alert" class="error" x-text="exceptionForm.error"></p>
-              <p x-show="exceptionForm.done" x-text="exceptionForm.done"></p>
+              <p class="done" role="status" x-show="exceptionForm.done" x-text="exceptionForm.done"></p>
               <button type="submit" :aria-busy="exceptionForm.sending" :disabled="exceptionForm.sending">Request exception</button>
             </form>
           </section>
@@ -183,16 +183,16 @@
             <h2>Qualifications waiting for approval</h2>
             <p x-show="waiting.length === 0">No qualification is waiting for approval.</p>
             <p x-show="approval.error" role="alert" class="error" x-text="approval.error"></p>
-            <p x-show="approval.done" x-text="approval.done"></p>
+            <p class="done" role="status" x-show="approval.done" x-text="approval.done"></p>
             <ul>
               <template x-for="item in waiting" :key="item.id">
                 <li>
                   <span x-text="waitingLine(item)"></span>
-                  <button type="button" :disabled="approval.sending" @click="approve(item)">Approve</button>
+                  <button type="button" class="secondary" :disabled="approval.sending" @click="approve(item)">Approve</button>
                 </li>
               </template>
             </ul>
-            <button type="button" x-show="waitingCursor !== null" :disabled="approval.sending" @click="moreWaiting()">Show more</button>
+            <button type="button" class="secondary" x-show="waitingCursor !== null" :disabled="approval.sending" @click="moreWaiting()">Show more</button>
           </section>
         </div>
       </div>

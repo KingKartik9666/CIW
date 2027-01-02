@@ -13,7 +13,7 @@
     <template x-if="application">
       <div>
         <h2 x-text="application.full_name"></h2>
-        <p><span x-text="application.application_no"></span> · <strong x-text="label(application.status)"></strong></p>
+        <p><span x-text="application.application_no"></span> · <strong class="tag" :data-tone="tone(application)" x-text="label(application.status)"></strong></p>
         <p x-show="application.offer" x-text="offerLine()"></p>
         <p x-show="planElsewhere()">The fee plan is on the finance screens.</p>
         <template x-for="line in reasonLines()" :key="line">
@@ -68,7 +68,7 @@
             <button type="button" x-show="next_cursor" @click="more()">Show more</button>
           </div>
           <p x-show="change.error" x-cloak role="alert" class="error" x-text="change.error"></p>
-          <p x-show="change.done" x-cloak x-text="change.done"></p>
+          <p class="done" role="status" x-show="change.done" x-cloak x-text="change.done"></p>
           <form x-show="showCreate()" x-cloak @submit.prevent="createAndLink()">
             <fieldset>
               <legend>Create the guardian's account and link it</legend>
@@ -81,7 +81,7 @@
             <p x-show="account.error" x-cloak role="alert" class="error" x-text="account.error"></p>
             <button type="submit" :aria-busy="account.sending" :disabled="account.sending">Create the guardian's account and link it</button>
           </form>
-          <p x-show="account.done" x-cloak x-text="account.done"></p>
+          <p class="done" role="status" x-show="account.done" x-cloak x-text="account.done"></p>
         </div>
 
         <h3>Checklist</h3>
@@ -97,7 +97,7 @@
                 <th scope="col">Uploaded</th>
                 <th scope="col">Decided</th>
                 <th scope="col">Name on document</th>
-                <th scope="col">Result (Class 12 percentage)</th>
+                <th scope="col" class="num">Result (Class 12 percentage)</th>
                 <th scope="col">Identity, last four digits</th>
                 <th scope="col">Issue date</th>
                 <th scope="col">Reason for return</th>
@@ -107,11 +107,11 @@
               <template x-for="doc in application.documents" :key="doc.kind">
                 <tr>
                   <td x-text="label(doc.kind)"></td>
-                  <td x-text="label(doc.status)"></td>
-                  <td x-text="time(doc.uploaded_at)"></td>
-                  <td x-text="time(doc.decided_at)"></td>
+                  <td class="status" :data-tone="tone(doc)" x-text="label(doc.status)"></td>
+                  <td class="when" x-text="time(doc.uploaded_at)"></td>
+                  <td class="when" x-text="time(doc.decided_at)"></td>
                   <td x-text="doc.name_on_document"></td>
-                  <td x-text="doc.class_12_percent"></td>
+                  <td class="num" x-text="doc.class_12_percent"></td>
                   <td x-text="doc.identity_last_four"></td>
                   <td x-text="doc.issue_date"></td>
                   <td x-text="doc.return_reason"></td>
@@ -143,9 +143,11 @@
         <h3>Check the documents</h3>
         <template x-for="doc in application.documents" :key="doc.kind">
           <article x-data="documentCheck" x-show="doc.id">
-            <header><strong x-text="label(doc.kind)"></strong> · <span x-text="label(doc.status)"></span></header>
+            <header><strong x-text="label(doc.kind)"></strong> · <span class="tag" :data-tone="tone(doc)" x-text="label(doc.status)"></span></header>
             <div x-show="can('documents.view')">
-              <button type="button" class="secondary" @click="openFile(doc)">Open document</button>
+              <div class="button-row">
+                <button type="button" class="secondary" @click="openFile(doc)">Open document</button>
+              </div>
               <p x-show="fileUrl"><a :href="fileUrl" download>Download the document</a> <small x-text="'The link works until ' + fileUntil"></small></p>
               <p x-show="fileError" role="alert" class="error" x-text="fileError"></p>
             </div>
@@ -162,7 +164,7 @@
                 <label>Issue date <input type="date" x-model="issueDate"></label>
                 <label>Reason for return <textarea rows="2" x-model="reason"></textarea></label>
                 <p x-show="error" role="alert" class="error" x-text="error"></p>
-                <p x-show="done" x-text="done"></p>
+                <p class="done" role="status" x-show="done" x-text="done"></p>
                 <button type="submit" :aria-busy="sending" :disabled="sending">Verify</button>
                 <button type="button" class="secondary" :disabled="sending" @click="sendBack(doc)">Return with reason</button>
               </form>
@@ -173,7 +175,7 @@
         <template x-if="can('offers.recommend')">
           <form x-data="applicationAction" @submit.prevent="recommend(application)">
             <p x-show="error" role="alert" class="error" x-text="error"></p>
-            <p x-show="done" x-text="done"></p>
+            <p class="done" role="status" x-show="done" x-text="done"></p>
             <button type="submit" :aria-busy="sending" :disabled="sending">Recommend offer</button>
           </form>
         </template>
@@ -183,26 +185,26 @@
             <h3>Other actions</h3>
             <form x-data="applicationAction" @submit.prevent="submit(application)">
               <p x-show="error" role="alert" class="error" x-text="error"></p>
-              <p x-show="done" x-text="done"></p>
+              <p class="done" role="status" x-show="done" x-text="done"></p>
               <button type="submit" class="secondary" :aria-busy="sending" :disabled="sending">Submit the application</button>
             </form>
             <form x-data="applicationAction" @submit.prevent="evaluate(application)">
               <p x-show="error" role="alert" class="error" x-text="error"></p>
-              <p x-show="done" x-text="done"></p>
+              <p class="done" role="status" x-show="done" x-text="done"></p>
               <button type="submit" class="secondary" :aria-busy="sending" :disabled="sending">Evaluate eligibility again</button>
             </form>
             <form x-data="applicationAction" @submit.prevent="confirmNotEligible(application)">
               <label>Reason the applicant sees <textarea rows="2" x-model="text"></textarea></label>
               <p x-show="error" role="alert" class="error" x-text="error"></p>
-              <p x-show="done" x-text="done"></p>
-              <button type="submit" class="secondary" :aria-busy="sending" :disabled="sending">Confirm not eligible</button>
+              <p class="done" role="status" x-show="done" x-text="done"></p>
+              <button type="submit" class="danger" :aria-busy="sending" :disabled="sending">Confirm not eligible</button>
             </form>
             <details>
               <summary>Withdraw the application</summary>
               <form x-data="applicationAction" @submit.prevent="withdraw(application)">
                 <p x-show="error" role="alert" class="error" x-text="error"></p>
-                <p x-show="done" x-text="done"></p>
-                <button type="submit" class="secondary" :aria-busy="sending" :disabled="sending">Withdraw</button>
+                <p class="done" role="status" x-show="done" x-text="done"></p>
+                <button type="submit" class="danger" :aria-busy="sending" :disabled="sending">Withdraw</button>
               </form>
             </details>
           </div>
@@ -237,7 +239,7 @@
                   </fieldset>
                   <label>Reply by <input type="datetime-local" x-model="replyBy"></label>
                   <p x-show="error" role="alert" class="error" x-text="error"></p>
-                  <p x-show="done" x-text="done"></p>
+                  <p class="done" role="status" x-show="done" x-text="done"></p>
                   <ul x-show="made">
                     <template x-for="line in planLines()" :key="line">
                       <li x-text="line"></li>
@@ -249,7 +251,7 @@
             </details>
             <form x-data="applicationAction" @submit.prevent="waitlist(application)">
               <p x-show="error" role="alert" class="error" x-text="error"></p>
-              <p x-show="done" x-text="done"></p>
+              <p class="done" role="status" x-show="done" x-text="done"></p>
               <button type="submit" class="secondary" :aria-busy="sending" :disabled="sending">Put on the waiting list</button>
             </form>
             <details>
@@ -257,8 +259,8 @@
               <form x-data="applicationAction" @submit.prevent="reject(application)">
                 <label>Reason the applicant sees <textarea rows="2" x-model="text"></textarea></label>
                 <p x-show="error" role="alert" class="error" x-text="error"></p>
-                <p x-show="done" x-text="done"></p>
-                <button type="submit" class="secondary" :aria-busy="sending" :disabled="sending">Reject</button>
+                <p class="done" role="status" x-show="done" x-text="done"></p>
+                <button type="submit" class="danger" :aria-busy="sending" :disabled="sending">Reject</button>
               </form>
             </details>
             <details>
@@ -266,7 +268,7 @@
               <form x-data="applicationAction" @submit.prevent="query(application)">
                 <label>Note for the admissions officer <textarea rows="2" x-model="text"></textarea></label>
                 <p x-show="error" role="alert" class="error" x-text="error"></p>
-                <p x-show="done" x-text="done"></p>
+                <p class="done" role="status" x-show="done" x-text="done"></p>
                 <button type="submit" class="secondary" :aria-busy="sending" :disabled="sending">Send back to review</button>
               </form>
             </details>

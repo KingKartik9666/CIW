@@ -38,7 +38,7 @@
               <th scope="col">Urgent</th>
               <th scope="col">Status</th>
               <th scope="col">Subject</th>
-              <th scope="col"></th>
+              <th scope="col" class="actions"></th>
             </tr>
           </thead>
           <tbody>
@@ -48,15 +48,15 @@
                 <td x-text="typeName(notice)"></td>
                 <td x-text="topicName(notice)"></td>
                 <td x-text="urgentName(notice)"></td>
-                <td x-text="statusName(notice)"></td>
+                <td class="status" :data-tone="tone(notice)" x-text="statusName(notice)"></td>
                 <td x-text="notice.subject"></td>
-                <td><button type="button" @click="openNotice(notice)">Open</button></td>
+                <td class="actions"><button type="button" class="secondary" @click="openNotice(notice)">Open</button></td>
               </tr>
             </template>
           </tbody>
         </table>
       </div>
-      <button type="button" x-show="next !== null" @click="more()">Show more</button>
+      <button type="button" class="secondary" x-show="next !== null" @click="more()">Show more</button>
     </div>
 
     <article x-data="noticeDetail" @notice-opened.window="open($event.detail)" @notice-changed="reload()">
@@ -87,7 +87,7 @@
                   <template x-for="delivery in notice.deliveries" :key="delivery.id">
                     <tr>
                       <td x-text="recipientName(delivery)"></td>
-                      <td x-text="deliveryName(delivery)"></td>
+                      <td class="status" :data-tone="tone(delivery)" x-text="deliveryName(delivery)"></td>
                       <td x-text="reasonName(delivery)"></td>
                     </tr>
                   </template>
@@ -96,7 +96,7 @@
             </div>
 
             <div x-data="noticePreview" @notice-changed.window="forget()">
-              <button type="button" :disabled="sending" @click="preview(notice.id)">Preview</button>
+              <button type="button" class="secondary" :disabled="sending" @click="preview(notice.id)">Preview</button>
               <template x-if="result">
                 <div>
                   <p x-text="countsLine()"></p>
@@ -114,7 +114,7 @@
             <div x-data="noticeSend">
               <button type="button" :disabled="sending" @click="send(notice.id)">Send</button>
               <p x-show="error" x-cloak role="alert" class="error" x-text="error"></p>
-              <p x-show="done" x-cloak x-text="done"></p>
+              <p class="done" role="status" x-show="done" x-cloak x-text="done"></p>
               <p x-show="job !== null" x-cloak x-text="jobLine()"></p>
               <p x-show="note" x-cloak x-text="note"></p>
               <button type="button" x-show="jobId !== null" x-cloak @click="checkAgain()">Check again</button>
@@ -126,9 +126,9 @@
                 <textarea name="note" rows="2" x-model="note"></textarea>
               </label>
               <button type="button" :disabled="sending" @click="decide(notice.approval_id, 'approve')">Approve</button>
-              <button type="button" :disabled="sending" @click="decide(notice.approval_id, 'reject')">Reject</button>
+              <button type="button" class="secondary" :disabled="sending" @click="decide(notice.approval_id, 'reject')">Reject</button>
               <p x-show="error" x-cloak role="alert" class="error" x-text="error"></p>
-              <p x-show="done" x-cloak x-text="done"></p>
+              <p class="done" role="status" x-show="done" x-cloak x-text="done"></p>
             </div>
           </div>
         </template>
@@ -140,9 +140,9 @@
       <h2>Draft a timetable change notice</h2>
       <p>Type: Timetable change. Topic: Timetable. The text is the approved template; choose the sections it is for.</p>
       {% include "web/states.html" with loading="Loading the sections" %}
-      <p x-show="state === 'empty'" x-cloak x-text="emptyNote()"></p>
+      <p x-show="state === 'empty'" x-cloak x-text="emptyNote()" class="state"></p>
       <div x-show="state === 'ready'" x-cloak>
-        <fieldset>
+        <fieldset class="choices">
           <legend>Sections</legend>
           <template x-for="section in sections" :key="section.id">
             <label>
@@ -151,10 +151,10 @@
             </label>
           </template>
         </fieldset>
-        <button type="button" x-show="next !== null" @click="more()">Show more</button>
+        <button type="button" class="secondary" x-show="next !== null" @click="more()">Show more</button>
         <form x-data="noticeDraft" @submit.prevent="draft(picked, pickedNames())">
           <p x-show="error" x-cloak role="alert" class="error" x-text="error"></p>
-          <p x-show="done" x-cloak x-text="done"></p>
+          <p class="done" role="status" x-show="done" x-cloak x-text="done"></p>
           <button type="submit" :disabled="sending">Draft the notice</button>
         </form>
       </div>

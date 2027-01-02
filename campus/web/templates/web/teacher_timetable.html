@@ -68,19 +68,19 @@
             <tr><th scope="row">Free hours</th><td x-text="teacher.free_hours ?? '-'"></td></tr>
           </tbody>
         </table>
-        <p x-show="teacher.above_limit">Above the weekly limit.</p>
+        <p class="warn" x-show="teacher.above_limit">Above the weekly limit.</p>
         <p x-show="teacher.exception_until" x-text="'Approved exception until ' + teacher.exception_until"></p>
         <div class="scroll-x">
-          <table>
+          <table style="min-width: 0">
             <thead>
-              <tr><th scope="col">Course</th><th scope="col">Group</th><th scope="col">Hours</th></tr>
+              <tr><th scope="col">Course</th><th scope="col">Group</th><th scope="col" class="num">Hours</th></tr>
             </thead>
             <tbody>
               <template x-for="line in teacher.assignments" :key="line.assignment_id">
                 <tr>
                   <td x-text="line.course_name"></td>
                   <td x-text="groupName(line.group_label)"></td>
-                  <td x-text="line.hours"></td>
+                  <td class="num" x-text="line.hours"></td>
                 </tr>
               </template>
             </tbody>
@@ -102,7 +102,7 @@
         <textarea name="note" rows="3" x-model="note"></textarea>
       </label>
       <p x-show="error" x-cloak role="alert" class="error" x-text="error"></p>
-      <p x-show="done" x-cloak x-text="done"></p>
+      <p class="done" role="status" x-show="done" x-cloak x-text="done"></p>
       <button type="submit" :aria-busy="sending" :disabled="sending">Send report</button>
     </form>
   </div>

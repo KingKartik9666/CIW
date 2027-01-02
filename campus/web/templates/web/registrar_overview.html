@@ -13,7 +13,7 @@
     {% include "web/states.html" with loading="Loading programmes and intakes" empty="Create your first programme and intake" %}
 
     <form x-show="state === 'ready'" x-cloak @submit.prevent="show()">
-      <div>
+      <div class="filters">
         <label>Intake
           <select x-model="intake">
             <option value="">All intakes</option>
@@ -44,9 +44,9 @@
         <div x-data="overviewPanel(pipeline)">
           {% include "web/states.html" with loading="Loading the pipeline" empty="" %}
         </div>
-        <div x-show="pipeline.state === 'ready'" x-cloak>
+        <div x-show="pipeline.state === 'ready'" x-cloak class="button-row">
           <template x-for="stage in stages" :key="stage.key">
-            <button type="button" class="outline" @click="openStage(stage)">
+            <button type="button" class="outline" :class="count(stage) === 0 ? 'zero' : ''" :aria-pressed="stageList.stage !== null && stageList.stage.key === stage.key" @click="openStage(stage)">
               <span x-text="stage.name"></span>: <strong x-text="count(stage)"></strong>
             </button>
           </template>
@@ -69,7 +69,7 @@
                   <th scope="col">Days waiting</th>
                   <th scope="col">Owner</th>
                   <th scope="col">Next action</th>
-                  <th scope="col"></th>
+                  <th scope="col" class="actions"></th>
                 </tr>
               </thead>
               <tbody>
@@ -77,11 +77,11 @@
                   <tr>
                     <td x-text="row.application_no"></td>
                     <td x-text="row.full_name"></td>
-                    <td x-text="statusWords(row.status)"></td>
+                    <td class="status" :data-tone="tone(row)" x-text="statusWords(row.status)"></td>
                     <td x-text="row.waiting_days"></td>
                     <td x-text="row.owner_name ?? 'Not known'"></td>
                     <td x-text="row.officer_next_action ?? row.next_action"></td>
-                    <td><a :href="openLink(row)">Open</a></td>
+                    <td class="actions"><a :href="openLink(row)">Open</a></td>
                   </tr>
                 </template>
               </tbody>
@@ -107,7 +107,7 @@
                   <th scope="col">Days waiting</th>
                   <th scope="col">Owner</th>
                   <th scope="col">Next action</th>
-                  <th scope="col"></th>
+                  <th scope="col" class="actions"></th>
                 </tr>
               </thead>
               <tbody>
@@ -115,11 +115,11 @@
                   <tr>
                     <td x-text="row.application_no"></td>
                     <td x-text="row.full_name"></td>
-                    <td x-text="statusWords(row.status)"></td>
+                    <td class="status" :data-tone="tone(row)" x-text="statusWords(row.status)"></td>
                     <td x-text="row.waiting_days"></td>
                     <td x-text="row.owner_name ?? 'Not known'"></td>
                     <td x-text="row.officer_next_action ?? row.next_action"></td>
-                    <td><a :href="openLink(row)">Open</a></td>
+                    <td class="actions"><a :href="openLink(row)">Open</a></td>
                   </tr>
                 </template>
               </tbody>
@@ -131,7 +131,7 @@
 
       <section>
         <h2>Pending approvals</h2>
-        <p x-show="confirmation" x-cloak role="status" x-text="confirmation"></p>
+        <p class="done" x-show="confirmation" x-cloak role="status" x-text="confirmation"></p>
         <div x-data="overviewPanel(approvals)">
           {% include "web/states.html" with loading="Loading approvals" empty="Nothing is waiting for your decision." %}
         </div>

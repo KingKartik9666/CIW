@@ -19,12 +19,12 @@
       <div x-show="state === 'ready'" x-cloak>
         <template x-if="ledger">
           <div>
-            <p>Still to pay: <strong x-text="money(ledger.balance)"></strong></p>
-            <p>Total fees: <span x-text="money(ledger.total)"></span></p>
-            <p>Scholarship: <span x-text="money(ledger.scholarship)"></span></p>
-            <p>Fees after scholarship: <span x-text="money(ledger.payable)"></span></p>
+            <p class="figure">Still to pay: <strong x-text="money(ledger.balance)"></strong></p>
+            <p class="figure">Total fees: <span x-text="money(ledger.total)"></span></p>
+            <p class="figure">Scholarship: <span x-text="money(ledger.scholarship)"></span></p>
+            <p class="figure">Fees after scholarship: <span x-text="money(ledger.payable)"></span></p>
             <p>Refundable deposit: <span x-text="money(ledger.deposit)"></span>; held now: <span x-text="money(ledger.deposit_held)"></span></p>
-            <p>Credit: <span x-text="money(ledger.credit)"></span></p>
+            <p class="figure">Credit: <span x-text="money(ledger.credit)"></span></p>
             <h3>Instalments</h3>
             <ul>
               <template x-for="instalment in ledger.instalments" :key="instalment.id">
@@ -78,7 +78,7 @@
           <p x-text="item.body"></p>
         </div>
       </template>
-      <button type="button" x-show="next !== null" @click="more()">Show more</button>
+      <button type="button" class="secondary" x-show="next !== null" @click="more()">Show more</button>
     </div>
   </article>
 
@@ -96,15 +96,15 @@
           <p x-show="choiceNote(link)" x-text="choiceNote(link)"></p>
           <div x-show="mayChoose(link)">
             <template x-for="consent in link.consents" :key="consent.topic">
-              <p>
+              <p class="choice">
                 <strong x-text="topicName(consent.topic)"></strong>:
                 <span x-text="stateName(consent)"></span>
-                <button type="button" :disabled="sending" @click="toggle(link.link_id, consent)" x-text="buttonName(consent)"></button>
+                <button type="button" :class="consent.granted ? 'secondary' : ''" :disabled="sending" @click="toggle(link.link_id, consent)" x-text="buttonName(consent)"></button>
               </p>
             </template>
           </div>
           <p x-show="error" x-cloak role="alert" class="error" x-text="error"></p>
-          <p x-show="done" x-cloak x-text="done"></p>
+          <p class="done" role="status" x-show="done" x-cloak x-text="done"></p>
         </div>
       </template>
     </div>

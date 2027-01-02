@@ -19,6 +19,27 @@ const MONTHS = [
   "December",
 ];
 
+// The colour word of each status the page shows (app.css, data-tone; campus/web/CLAUDE.md):
+// every ApplicationStatus and DocumentStatus value (campus/admissions/domain.py), each to one of
+// the five tone words. The API's status only picks a key; the word is the page's own.
+const TONE = {
+  draft: "info",
+  submitted: "wait",
+  in_review: "wait",
+  eligible: "ok",
+  not_eligible: "bad",
+  offered: "wait",
+  accepted: "ok",
+  enrolled: "ok",
+  withdrawn: "quiet",
+  expired: "quiet",
+  rejected: "bad",
+  missing: "wait",
+  uploaded: "wait",
+  verified: "ok",
+  returned: "bad",
+};
+
 // An API date, or the date of an API time, in the long form of the API's own next_action line
 // (browser run 2 B14, run 3 C03): "2026-12-12" as "12 December 2026", as given (TR-API-09).
 function longDate(text) {
@@ -67,6 +88,12 @@ document.addEventListener("alpine:init", () => {
     words(text) {
       const plain = text.replaceAll("_", " ");
       return plain.charAt(0).toUpperCase() + plain.slice(1);
+    },
+
+    // The colour word of an application's or a document's status; "" for a status the table
+    // does not hold (an inherited key such as "constructor" too).
+    tone(item) {
+      return Object.hasOwn(TONE, item.status) ? TONE[item.status] : "";
     },
 
     // A document's upload time in the offer line's long form (browser run 3 C03).

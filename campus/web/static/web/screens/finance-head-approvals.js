@@ -27,6 +27,23 @@ const REFUND_STATUS_WORDS = {
   rejected: "Rejected",
 };
 
+// The colour word of each status (app.css, data-tone): one of ok, wait, bad, info, quiet.
+// The status only picks a key of this table, so no API value reaches an attribute
+// (campus/web/CLAUDE.md). test_ui_fin.py pins the keys to the server's PaymentStatus and
+// RefundStatus, the keys of the two tables above.
+const TONE = {
+  imported: "wait",
+  matched: "ok",
+  receipted: "ok",
+  in_queue: "wait",
+  waiting_for_guardian: "wait",
+  not_a_fee: "quiet",
+  reversed: "bad",
+  requested: "wait",
+  approved: "ok",
+  rejected: "bad",
+};
+
 // The words for the approval kinds finance asks this role to decide. Another kind is shown
 // by its own name, with no detail.
 const KIND_NAMES = {
@@ -141,6 +158,11 @@ document.addEventListener("alpine:init", () => {
 
     refundStatusText(refund) {
       return REFUND_STATUS_WORDS[refund.status] ?? refund.status;
+    },
+
+    // A status's colour word from TONE; "" for a status the table does not hold.
+    tone(item) {
+      return Object.hasOwn(TONE, item.status) ? TONE[item.status] : "";
     },
 
     rupees(text) {

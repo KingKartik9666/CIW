@@ -5,14 +5,13 @@
   display: none !important;
 }
 
-/* An error message from the API. */
-.error {
-  color: var(--pico-del-color);
-}
-
-/* A wide table, such as a timetable grid, scrolls sideways on a phone (390 px). */
+/* A wide table, such as a timetable grid, scrolls sideways on a phone (390 px), with a thin
+   native scroll bar in the page's colours as the cue. */
 .scroll-x {
   overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ci-control-line) var(--ci-line);
+  padding-bottom: 0.25rem;
 }
 
 .scroll-x table {
@@ -47,20 +46,97 @@
 /* --- The look (owner, 30 Dec 2026, K-93): Pico's light theme in maroon. ------------------- */
 
 /* base.html sets data-theme="light", so a phone in dark mode gets these colours too. Pico's
-   other primary colours (borders, underlines, field focus, checkboxes) follow from these. */
+   other primary colours (borders, underlines, field focus, checkboxes) follow from these.
+   The --ci-* tokens are the refined look's (owner, 1 Jan 2027); tests/integration/web/
+   test_ui_common.py checks each value and the contrast of each pair it is used in. */
 :root[data-theme="light"] {
   --pico-primary: #7b1e2e;
   --pico-primary-background: #7b1e2e;
   --pico-primary-underline: rgba(123, 30, 46, 0.5);
   --pico-primary-hover: #5f1622;
   --pico-primary-hover-background: #5f1622;
-  --pico-primary-focus: rgba(123, 30, 46, 0.5);
+  /* A focus ring at 70 %: 4.64 to 1 on white (at 50 % it was 2.8 to 1). */
+  --pico-primary-focus: rgba(123, 30, 46, 0.7);
   --pico-primary-inverse: #fff;
   --pico-text-selection-color: rgba(123, 30, 46, 0.2);
   --pico-muted-border-color: #e4e1dc;
   /* Fields and buttons a little more compact than Pico's 0.75rem 1rem. */
   --pico-form-element-spacing-vertical: 0.5rem;
   --pico-form-element-spacing-horizontal: 0.75rem;
+  /* A field's edge that can be seen (Pico's #cfd5e2 is 1.47 to 1 on white), on a white fill. */
+  --pico-form-element-border-color: #857f77;
+  --pico-form-element-background-color: #fff;
+  --pico-form-element-placeholder-color: var(--pico-muted-color);
+  /* A field's label semi-bold; a checkbox or radio row keeps its words at the normal weight. */
+  --pico-form-label-font-weight: 600;
+  /* The error red, told apart from the maroon (Pico's is 1.3 to 1 against it). */
+  --pico-del-color: #a61b1b;
+  /* Pico's secondary colours are steel blue; here a warm grey, and the maroon focus ring. */
+  --pico-secondary: #6b6159;
+  --pico-secondary-background: #6b6159;
+  --pico-secondary-border: #6b6159;
+  --pico-secondary-hover: #564e48;
+  --pico-secondary-hover-background: #564e48;
+  --pico-secondary-hover-border: #564e48;
+  --pico-secondary-inverse: #fff;
+  --pico-secondary-focus: rgba(123, 30, 46, 0.7);
+
+  /* Type: a fixed scale, no viewport units. The page title is in rem, so it does not grow
+     inside a larger block; the others follow their block's text. */
+  --ci-fs-small: 0.875em;
+  --ci-fs-base: 1em;
+  --ci-fs-h4: 1.125em;
+  --ci-fs-h3: 1.3em;
+  --ci-fs-h2: 1.5em;
+  --ci-fs-h1: 1.8rem;
+  --ci-fs-h1-plain: 2.25rem;
+  --ci-w-strong: 600;
+
+  /* Space: a 0.25rem grid. */
+  --ci-space-1: 0.25rem;
+  --ci-space-2: 0.5rem;
+  --ci-space-3: 0.75rem;
+  --ci-space-4: 1rem;
+  --ci-space-5: 1.5rem;
+  --ci-space-6: 2rem;
+  --ci-space-7: 3rem;
+
+  /* Shape and lines: cards, boxes inside cards, tags; hairlines and the edge of a control. */
+  --ci-radius: 8px;
+  --ci-radius-sm: 6px;
+  --ci-radius-pill: 999px;
+  --ci-line: #e4e1dc;
+  --ci-line-strong: #cfcac3;
+  --ci-control-line: #857f77;
+
+  /* Surfaces. The page grey and the zebra stay literals where the older tests read them. */
+  --ci-page: #f4f3f1;
+  --ci-card: #fff;
+  --ci-lane: #faf9f7;
+  --ci-thead: #ebe8e3;
+  --ci-zebra: #f3f1ed;
+
+  /* The maroon tint: the default tag and a selected row. */
+  --ci-tint: #f3e3e6;
+  --ci-tint-ink: #5f1622;
+  --ci-selected: #f8eef0;
+
+  /* Status colours: ink is the text, bg the box, line its hairline. */
+  --ci-ok-ink: #1c6954;
+  --ci-ok-bg: #eaf5f1;
+  --ci-ok-line: #a9d3c5;
+  --ci-warn-ink: #7a4a00;
+  --ci-warn-bg: #fdf3dc;
+  --ci-warn-line: #e8cf8f;
+  --ci-danger-ink: #a61b1b;
+  --ci-danger-bg: #fdf0ee;
+  --ci-danger-line: #e3b5b0;
+  --ci-info-ink: #24507a;
+  --ci-info-bg: #eaf1f8;
+  --ci-info-line: #b5cbe0;
+  --ci-neutral-ink: #4a4f58;
+  --ci-neutral-bg: #eceae6;
+  --ci-neutral-line: #d5d2cc;
 }
 
 /* A light warm grey page; the content sits on white cards. */
@@ -68,11 +144,37 @@ html {
   background-color: #f4f3f1;
 }
 
+/* Staff pages keep Pico's 17 px root from 576 px up (Pico grows it to 20 px at 1440, and a desk
+   table then reads large and wraps). Family pages (.plain, PC7) keep Pico's larger steps. */
+@media (min-width: 768px) {
+  :root[data-theme="light"]:not(:has(.plain)) {
+    --pico-font-size: 106.25%;
+  }
+}
+
+/* The width of Pico's page container at each step (set below the card rule), so the top bar's
+   words line up with the page's heading and cards. */
+:root {
+  --page-max: 100%;
+}
+
+/* The footer stays at the bottom of a short page (sign-in, a screen not in this build). */
+body {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+body > main {
+  flex: 1 0 auto;
+}
+
 /* The top bar: a full-width maroon band with white text. The site name is on the left, the
    person's name and Sign out on the right; on a phone the right part wraps below. */
 body > header {
   max-width: none;
-  padding: 0 1.5rem;
+  padding-block: 0;
+  padding-inline: max(1rem, calc((100% - var(--page-max)) / 2));
   background-color: var(--pico-primary-background);
   --pico-color: #fff;
   --pico-primary-focus: rgba(255, 255, 255, 0.6);
@@ -82,6 +184,16 @@ body > header {
 body > header nav,
 body > header ul {
   flex-wrap: wrap;
+}
+
+/* On a phone the right part wraps below; its first item then starts on the page's edge too. */
+body > header nav ul:last-of-type {
+  margin-left: calc(var(--pico-nav-element-spacing-horizontal) * -1);
+}
+
+/* Sign out is a full tap target. */
+body > header button {
+  min-height: 2.5rem;
 }
 
 body > header a {
@@ -104,21 +216,44 @@ body > header [type="button"]:is(:hover, :active, :focus) {
 
 /* The page heading sits above the cards, a little smaller than Pico's 2rem. The headings in
    the cards step down from it (Pico makes h2 as large as 1.75rem), in em so that plain pages
-   (PC7) scale them with their larger text. */
+   (PC7) scale them with their larger text. A fixed scale: 30.6, 25.5, 22.1, 19.1 px on a staff
+   page at 1440; the page title is 1.2 times h2 at every width. */
 main h1 {
-  --pico-font-size: 1.75rem;
+  --pico-font-size: var(--ci-fs-h1);
+  margin-bottom: var(--ci-space-5);
+  text-wrap: balance;
 }
 
 main h2 {
-  --pico-font-size: 1.375em;
+  --pico-font-size: var(--ci-fs-h2);
 }
 
 main h3 {
-  --pico-font-size: 1.175em;
+  --pico-font-size: var(--ci-fs-h3);
 }
 
 main h4 {
-  --pico-font-size: 1.05em;
+  --pico-font-size: var(--ci-fs-h4);
+}
+
+/* More room above a heading than below it. Pico spaces a heading only after text, so a card's
+   second heading sat on the form above it; a card's first heading takes the card's padding.
+   Family pages keep Pico's own spacing (the .plain variable, 1.5rem), hence :not(.plain *). */
+main :is(h2, h3, h4):not(.plain *) {
+  margin-bottom: var(--ci-space-3);
+}
+
+main :is(h2, h3):not(:first-child):not(.plain *) {
+  margin-top: 1.75rem;
+}
+
+main h4:not(:first-child):not(.plain *) {
+  margin-top: 1.25rem;
+}
+
+/* A hint, a count or a time beside the main words. */
+main small {
+  color: var(--pico-muted-color);
 }
 
 /* Pico draws every article as a card. Inside a card an article is a part of it, not a second
@@ -131,8 +266,9 @@ main article {
 }
 
 main article ~ article {
-  padding-top: 1rem;
-  border-top: 1px solid var(--pico-muted-border-color);
+  margin-top: 1.5rem;
+  padding-top: var(--ci-space-4);
+  border-top: 1px solid var(--ci-line);
 }
 
 /* Pico pulls an article's header out over the article's padding (negative side and top
@@ -140,6 +276,14 @@ main article ~ article {
 main article > header {
   margin-top: 0;
   margin-inline: 0;
+}
+
+/* Groups inside one card: the same line and room between them. :where() keeps the rule at
+   (0,0,1), so a page's own rule beats it (the admissions board's lanes). */
+main :where(section section ~ section) {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--ci-line);
 }
 
 /* A card: each block of a page's part (its forms, groups, articles and disclosures), or, on a
@@ -160,6 +304,19 @@ main > section > details:not([open]) {
   padding-bottom: 1.25rem;
 }
 
+/* A loading or empty line right under a page's part (not inside a card) is drawn at a card's
+   size. It names both states to outweigh the two .state box rules (0,2,0); it keeps off the
+   home page, whose part is itself a card (main > h1 ~ section). */
+main > section:not(h1 ~ section) > p.state:not([aria-busy]),
+main > section:not(h1 ~ section) > p.state[aria-busy] {
+  margin: 0 0 1.25rem;
+  padding: 1.25rem 1rem;
+  border: 1px dashed var(--ci-line-strong);
+  border-radius: var(--ci-radius);
+  background: var(--ci-lane);
+  text-align: center;
+}
+
 /* From 576 px main has room on its sides: a card reaches into it as far as its padding, so what
    is inside keeps main's width (CI-S3, CI-S4 and CI-S5 lay out their columns for that width).
    Below 576 px main has only its own 1rem padding beside it, so a card stays inside. */
@@ -169,7 +326,19 @@ main > section > details:not([open]) {
     margin-inline: -1.5rem;
     padding-inline: 1.5rem;
   }
+
+  main > section:not(h1 ~ section) > p.state:is(:not([aria-busy]), [aria-busy]) {
+    margin-inline: -1.5rem;
+    padding-inline: 1.5rem;
+  }
 }
+
+/* Pico's page container widths (Pico CSS 2.1.1), for the top bar above. */
+@media (min-width:576px){:root{--page-max:510px}}
+@media (min-width:768px){:root{--page-max:700px}}
+@media (min-width:1024px){:root{--page-max:950px}}
+@media (min-width:1280px){:root{--page-max:1200px}}
+@media (min-width:1536px){:root{--page-max:1450px}}
 
 /* The sign-in page (browser run 2, B11): its heading and its card share one narrow block in
    the middle, and the card keeps to that block, so the heading sits on the card's edge. A
@@ -183,6 +352,168 @@ main > section > details:not([open]) {
   margin-inline: 0;
 }
 
+main > .sign-in {
+  margin-top: var(--ci-space-7);
+}
+
+/* --- States and alerts ------------------------------------------------------------------ */
+
+/* A loading or empty line (web/states.html): quiet words; an empty line is a dashed box, a
+   loading line keeps its height so the card does not jump when the data comes. */
+.state {
+  margin: 0 0 var(--ci-space-4);
+  color: var(--pico-muted-color);
+}
+
+.state:not([aria-busy]) {
+  padding: var(--ci-space-3) var(--ci-space-4);
+  border: 1px dashed var(--ci-line-strong);
+  border-radius: var(--ci-radius-sm);
+  background: var(--ci-lane);
+}
+
+.state[aria-busy] {
+  min-height: 3rem;
+}
+
+/* A part included without empty words renders an empty line: no blank box. */
+.state:empty {
+  display: none;
+}
+
+/* The four lines that tell a role it may not act on a page are drawn like a state line, by
+   their x-show alone (their markup is pinned by the page tests). */
+p[x-show^="can.known &&"] {
+  margin: 0 0 var(--ci-space-4);
+  padding: var(--ci-space-3) var(--ci-space-4);
+  border: 1px dashed var(--ci-line-strong);
+  border-radius: var(--ci-radius-sm);
+  background: var(--ci-lane);
+  color: var(--pico-muted-color);
+}
+
+/* An alert is a box of one shape: an error from the API (role="alert"), a success line
+   (role="status"), a warning, a note. The words stay the API's or the page's own. */
+p:is(.error, .done, .warn, .note) {
+  margin: 0 0 var(--ci-space-4);
+  padding: var(--ci-space-2) var(--ci-space-3);
+  border: 1px solid;
+  border-radius: var(--ci-radius-sm);
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+
+p.error {
+  color: var(--ci-danger-ink);
+  background: var(--ci-danger-bg);
+  border-color: var(--ci-danger-line);
+}
+
+p.done {
+  color: var(--ci-ok-ink);
+  background: var(--ci-ok-bg);
+  border-color: var(--ci-ok-line);
+}
+
+p.warn {
+  color: var(--ci-warn-ink);
+  background: var(--ci-warn-bg);
+  border-color: var(--ci-warn-line);
+}
+
+p.note {
+  color: var(--ci-info-ink);
+  background: var(--ci-info-bg);
+  border-color: var(--ci-info-line);
+}
+
+/* No empty box while the text has not come. */
+p.done:empty,
+p.error:empty {
+  display: none;
+}
+
+/* --- Status words ------------------------------------------------------------------------ */
+
+/* A status keeps its word; its colour comes from data-tone, one of five words that the page's
+   own script picks from its constant table (tone(), campus/web/CLAUDE.md). An empty data-tone
+   (a status the table does not know) draws no dot and no colour. The dot is a background, so
+   the ::before of a labelled row is untouched. */
+td.status {
+  font-weight: var(--ci-w-strong);
+}
+
+td.status[data-tone]:where(:not([data-tone=""])) {
+  color: var(--tone-ink);
+  padding-left: 1.6rem;
+  background-image: radial-gradient(circle closest-side, currentColor 98%, transparent 100%);
+  background-size: 0.5rem 0.5rem;
+  background-repeat: no-repeat;
+  background-position: 0.75rem 50%;
+}
+
+.labelled-rows td.status[data-tone] {
+  padding-left: 0.75rem;
+  background-image: none;
+}
+
+[data-tone="ok"] {
+  --tone-ink: var(--ci-ok-ink);
+  --tone-bg: var(--ci-ok-bg);
+  --tone-line: var(--ci-ok-line);
+}
+
+[data-tone="wait"] {
+  --tone-ink: var(--ci-warn-ink);
+  --tone-bg: var(--ci-warn-bg);
+  --tone-line: var(--ci-warn-line);
+}
+
+[data-tone="bad"] {
+  --tone-ink: var(--ci-danger-ink);
+  --tone-bg: var(--ci-danger-bg);
+  --tone-line: var(--ci-danger-line);
+}
+
+[data-tone="info"] {
+  --tone-ink: var(--ci-info-ink);
+  --tone-bg: var(--ci-info-bg);
+  --tone-line: var(--ci-info-line);
+}
+
+[data-tone="quiet"] {
+  --tone-ink: var(--pico-muted-color);
+  --tone-bg: var(--ci-neutral-bg);
+  --tone-line: var(--ci-neutral-line);
+}
+
+/* A status inside a sentence or a header: a small pill, the maroon tint without a tone. */
+.tag {
+  display: inline-block;
+  padding: 0.05rem 0.6rem;
+  border-radius: var(--ci-radius-pill);
+  background: var(--ci-tint);
+  color: var(--ci-tint-ink);
+  font-size: var(--ci-fs-small);
+  font-weight: var(--ci-w-strong);
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.tag[data-tone]:where(:not([data-tone=""])) {
+  background: var(--tone-bg);
+  color: var(--tone-ink);
+  box-shadow: inset 0 0 0 1px var(--tone-line);
+}
+
+/* Muted text on the quiet box is 4.46 to 1; the neutral ink is 6.85 to 1. After the rule
+   above: the same weight, so the later one wins. */
+.tag[data-tone="quiet"] {
+  color: var(--ci-neutral-ink);
+}
+
+/* --- Buttons ----------------------------------------------------------------------------- */
+
 /* Buttons take the width of their words; Pico makes a submit button full width. */
 button[type="submit"] {
   width: auto;
@@ -195,10 +526,162 @@ button:is(.secondary, .outline) {
   --pico-color: var(--pico-primary);
 }
 
+/* Pico fills a button on focus too, so a clicked outline button looked chosen. The focus ring
+   (--pico-box-shadow) stays. */
+button:is(.secondary, .outline):focus:not(:hover, :active) {
+  --pico-background-color: transparent;
+  --pico-color: var(--pico-primary);
+}
+
+/* The few actions that cannot be undone: a red outline that fills red on hover. Pico's focus
+   rule gives the border its maroon hover colour, so focus resets it. */
+button.danger {
+  --pico-background-color: transparent;
+  --pico-border-color: var(--ci-danger-ink);
+  --pico-color: var(--ci-danger-ink);
+}
+
+button.danger:is(:hover, :active) {
+  --pico-background-color: var(--ci-danger-ink);
+  --pico-border-color: var(--ci-danger-ink);
+  --pico-color: #fff;
+}
+
+button.danger:focus:not(:hover, :active) {
+  --pico-background-color: transparent;
+  --pico-border-color: var(--ci-danger-ink);
+  --pico-color: var(--ci-danger-ink);
+}
+
+/* Two buttons side by side: the gap is the first one's end margin, so when they wrap, the
+   button that starts the next line starts at the content edge. */
+main button:has(+ button) {
+  margin-inline-end: var(--ci-space-2);
+}
+
+/* A full tap target on a phone. */
+@media (max-width: 575px) {
+  button,
+  [type="button"],
+  [type="submit"] {
+    min-height: 2.75rem;
+  }
+}
+
+/* A group of a page's buttons on one line. */
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ci-space-2);
+}
+
+.button-row > * {
+  margin: 0;
+}
+
+/* --- Forms ------------------------------------------------------------------------------- */
+
+legend {
+  margin-bottom: var(--ci-space-2);
+  font-weight: var(--ci-w-strong);
+}
+
+/* A checkbox or radio and its words on one row, the words at their normal weight. */
+label:has(> input[type="checkbox"]),
+label:has(> input[type="radio"]) {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-weight: 400;
+}
+
+/* Pico's 0.5em after the box is dropped: the row's gap is the one space before the words. */
+label > input:is([type="checkbox"], [type="radio"]) {
+  flex: none;
+  margin-top: 0.2em;
+  margin-inline-end: 0;
+}
+
+@media (max-width: 575px) {
+  label:has(> input[type="checkbox"]),
+  label:has(> input[type="radio"]) {
+    min-height: 2.75rem;
+    align-items: center;
+  }
+}
+
+/* A short filter form: its fields side by side while they fit, its button on their line. */
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0 var(--ci-space-4);
+  align-items: end;
+}
+
+/* Pico puts its spacing under a field and 0.375 of it under the label that holds the field;
+   the button takes both, so its lower edge meets the fields' on the same line. */
+.filters > button {
+  margin-bottom: calc(var(--pico-spacing) * 1.375);
+}
+
+.filters fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+/* A group of checkboxes or radios in columns. */
+fieldset.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0 var(--ci-space-4);
+}
+
+fieldset.choices > legend {
+  grid-column: 1 / -1;
+}
+
+/* A search field takes the other fields' corners (Pico draws it as a pill). */
+input[type="search"] {
+  --pico-border-radius: 0.25rem;
+}
+
+/* Pico gives the file control a text field's fixed height, which cut off the lower edge of the
+   taller button below; the control takes the height of what it holds. Same weight as Pico's
+   rule (0,1,1), later in the cascade. */
+input[type="file"] {
+  height: auto;
+}
+
+/* The file control's button: the maroon outline of a secondary button (Pico's is steel blue). */
+input[type="file"]::file-selector-button {
+  margin-right: 0.75rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--pico-primary);
+  border-radius: var(--pico-border-radius);
+  background: transparent;
+  color: var(--pico-primary);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+input[type="file"]::file-selector-button:hover {
+  background: var(--pico-primary-hover-background);
+  color: #fff;
+}
+
+/* --- Tables ------------------------------------------------------------------------------ */
+
 /* Tables: slightly smaller text, compact rows, a light grey header row and a quiet zebra
    (browser run 2, B11: #f3f1ed on white is about 1.13 to 1; #faf9f7 was hardly visible). */
 table {
   font-size: 0.95em;
+  font-variant-numeric: tabular-nums;
 }
 
 th,
@@ -208,11 +691,108 @@ td {
 
 thead th {
   --pico-border-width: 1px;
-  background-color: #f4f3f1;
+  background-color: var(--ci-thead);
+  border-bottom: 2px solid var(--ci-line-strong);
 }
 
 tbody tr:nth-of-type(even) > * {
   background-color: #f3f1ed;
+}
+
+/* A money or count column: figures to the right, on one line. */
+td.num,
+th.num {
+  text-align: end;
+  white-space: nowrap;
+}
+
+/* A key and value table (row headers, no header row): narrower, a hairline between rows
+   instead of the zebra, the key muted. Chosen without the word thead (one rule sets width). */
+table:has(th[scope="row"]):not(:has(th[scope="col"])) {
+  max-width: 36rem;
+}
+
+table:has(th[scope="row"]):not(:has(th[scope="col"])) tbody tr:nth-of-type(n) > * {
+  background-color: transparent;
+  border-bottom: 1px solid var(--ci-line);
+}
+
+table:has(th[scope="row"]):not(:has(th[scope="col"])) tbody th[scope="row"] {
+  width: 40%;
+  font-weight: 500;
+  color: var(--pico-muted-color);
+}
+
+/* A row's action (class "actions" on its cell and header) stays in view while a wide table
+   scrolls; a hairline, not a shadow, sets it off. */
+.scroll-x :is(th, td).actions {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  background-color: var(--ci-card);
+  box-shadow: inset 1px 0 0 var(--ci-line);
+  white-space: nowrap;
+}
+
+.scroll-x thead th.actions {
+  background-color: var(--ci-thead);
+}
+
+.scroll-x tbody tr:nth-of-type(even) > :is(th, td).actions {
+  background-color: #f3f1ed;
+}
+
+/* A grid's row header (the timetable's period) stays at the left. */
+.scroll-x table:has(tbody th[scope="row"]) tr > th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background-color: var(--ci-card);
+  box-shadow: 1px 0 0 var(--ci-line);
+}
+
+.scroll-x table:has(tbody th[scope="row"]) thead th:first-child {
+  background-color: var(--ci-thead);
+}
+
+.scroll-x table:has(tbody th[scope="row"]) tbody tr:nth-of-type(even) > th:first-child {
+  background-color: #f3f1ed;
+}
+
+/* Outside a scrolling box an action cell is only kept on one line. */
+td.actions {
+  white-space: nowrap;
+}
+
+/* The selected row (aria-current="true"): the maroon tint and an outline, its pinned action
+   cell included (same weight as the even-row rule above, so it comes after it). */
+tbody tr[aria-current="true"] > * {
+  background-color: var(--ci-selected);
+}
+
+tbody tr[aria-current="true"] {
+  outline: 2px solid var(--pico-primary);
+  outline-offset: -2px;
+}
+
+.scroll-x tbody tr[aria-current="true"] > :is(th, td).actions {
+  background-color: var(--ci-selected);
+}
+
+/* A button in a row or a list item: compact from 576 px, a full tap target below. [type]
+   outweighs Pico's button rule (0,1,0). */
+@media (min-width: 576px) {
+  main :is(td, li) > button[type] {
+    margin: 0 var(--ci-space-2) 0 0;
+    padding: 0.25rem 0.75rem;
+    font-size: var(--ci-fs-small);
+  }
+}
+
+@media (max-width: 575px) {
+  main :is(td, li) > button[type] {
+    margin: 0 var(--ci-space-2) 0 0;
+  }
 }
 
 /* CI-S3's three tables (browser run 2, B02; ruling K-111): a column a third of the page wide
@@ -237,19 +817,61 @@ tbody tr:nth-of-type(even) > * {
   white-space: nowrap;
 }
 
-/* A line under each row; none under each value. */
+/* A line under each row; none under each value. A long value breaks anywhere. The label keeps
+   the column's name (a clipped header row), in a quieter voice than the value. */
 .labelled-rows tr {
   border-bottom: 1px solid var(--pico-muted-border-color);
+  padding: 0.5rem 0;
 }
 
 .labelled-rows td {
   padding: 0.2rem 0.75rem;
   border: 0;
+  overflow-wrap: anywhere;
 }
 
 .labelled-rows td::before {
   content: attr(data-label) ": ";
-  font-weight: 600;
+  font-weight: 400;
+  font-size: var(--ci-fs-small);
+  color: var(--pico-muted-color);
+}
+
+/* --- The home menu: one full-width row per screen; a screen not in this build stays in the
+   list, in the muted colour. ----------------------------------------------------------------- */
+.menu {
+  list-style: none;
+  margin: 0 0 var(--ci-space-4);
+  padding: 0;
+}
+
+.menu li {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--ci-line);
+}
+
+.menu li:last-child {
+  border-bottom: 0;
+}
+
+.menu a {
+  display: block;
+  padding: 0.75rem 0.25rem;
+  min-height: 2.75rem;
+  font-size: 1.125em;
+  font-weight: var(--ci-w-strong);
+  text-decoration: none;
+}
+
+.menu a:is(:hover, :focus-visible) {
+  background: var(--ci-page);
+}
+
+.menu a[href^="/app/not-in-build/"] {
+  color: var(--pico-muted-color);
+  font-weight: 400;
 }
 
 /* One small muted line under the page. */
@@ -257,3 +879,564 @@ body > footer {
   color: var(--pico-muted-color);
   font-size: 0.875rem;
 }
+
+/* --- Family pages (PC7): .plain keeps its larger text; it gains a title scale and a line
+   length for reading. Pico's heading spacing stays (the rules above skip .plain). --------- */
+.plain h1 {
+  --pico-font-size: var(--ci-fs-h1-plain);
+}
+
+.plain h2 {
+  --pico-font-size: 1.2em;
+}
+
+.plain h3 {
+  --pico-font-size: 1.1em;
+}
+
+@media (max-width: 575px) {
+  .plain h1 {
+    --pico-font-size: 1.75rem;
+  }
+}
+
+/* (0,1,1): it beats a single class that sets max-width on a family page's paragraph. */
+.plain :is(p, ul, ol) {
+  max-width: 62ch;
+}
+
+.plain .choice {
+  max-width: none;
+}
+
+/* A loading or empty box takes its container's width, in a card or under the page (0,2,0). */
+.plain .state {
+  max-width: none;
+}
+
+/* An error on a family page keeps the larger text (PC7), with more room between its lines. */
+.plain .error {
+  line-height: 1.5;
+}
+
+/* --- The screens' own rules: each group of screens edits only between its two markers. --- */
+
+/* ===== SCREEN BLOCK ADM begin (unit WEB-UI-ADM) ===== */
+
+/* The admissions board (CI-S9): each stage is a quiet grey lane, each application in it a small
+   white card. The lanes are sibling sections, so the shared line between nested groups is
+   undone here, and the lane's padding is its room: (0,1,1) beats that rule's (0,0,1). */
+section[x-data="boardColumn"] {
+  margin-top: 0;
+  padding: var(--ci-space-2);
+  border-top: 0;
+  border-radius: var(--ci-radius);
+  background: var(--ci-lane);
+}
+
+/* A lane's title and its count line sit close, so an empty lane stays short. */
+section[x-data="boardColumn"] > h2 {
+  margin: 0 0 var(--ci-space-1);
+}
+
+section[x-data="boardColumn"] > h2 + p {
+  margin: 0 0 0.5rem;
+}
+
+/* A card. (0,1,2) beats main article (0,0,2) and the line between articles (0,0,3), whose
+   border-top the border shorthand replaces. */
+section[x-data="boardColumn"] article {
+  margin: 0 0 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--ci-line);
+  border-radius: var(--ci-radius-sm);
+  background: var(--ci-card);
+}
+
+/* The card's header is its first line, not Pico's grey strip (the pinned main article > header
+   rule stays); the application number never breaks at a hyphen. */
+section[x-data="boardColumn"] article > header {
+  margin: 0 0 0.5rem;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+section[x-data="boardColumn"] article > header small {
+  display: block;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+section[x-data="boardColumn"] article > p {
+  margin: 0 0 0.25rem;
+}
+
+/* The card's lines a little smaller; its Recommended tag keeps the shared tag size (.tag). */
+section[x-data="boardColumn"] article > p:not(.tag) {
+  font-size: 0.9em;
+}
+
+/* The card's Open link is a full line to tap. */
+section[x-data="boardColumn"] article a {
+  display: inline-block;
+  padding: 0.6rem 0;
+  font-weight: 500;
+}
+
+/* On a phone the lanes stand one under another: an empty lane ends with its state line. */
+@media (max-width: 575px) {
+  section[x-data="boardColumn"] > p.state {
+    margin-bottom: 0;
+  }
+}
+
+/* The board's disclosures (the two create forms, a card's Assign and Remind) read as maroon
+   entry points. The colour goes through Pico's own variables: its open-state summary rule
+   (0,3,2) would beat a colour set here. */
+section[x-data="admissionsOfficerBoard"] > div > details,
+section[x-data="boardColumn"] details {
+  --pico-accordion-close-summary-color: var(--pico-primary);
+  --pico-accordion-open-summary-color: var(--pico-primary);
+}
+
+section[x-data="admissionsOfficerBoard"] > div > details > summary {
+  font-weight: var(--ci-w-strong);
+}
+
+section[x-data="admissionsOfficerBoard"] > div > details + details {
+  border-top: 1px solid var(--ci-line);
+  padding-top: var(--ci-space-2);
+}
+
+section[x-data="boardColumn"] summary {
+  font-size: 0.9em;
+}
+
+/* A summary on the two staff admissions pages is a full tap target on a phone. */
+@media (max-width: 575px) {
+  section[x-data="admissionsOfficerApplication"] summary,
+  section[x-data="admissionsOfficerBoard"] summary {
+    padding: 0.6rem 0;
+  }
+}
+
+/* The checklist (CI-S2): a time on one line in even figures. */
+td.when {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* An empty cell of this page shows a dash that a screen reader does not read (the second
+   content, with its empty alternative text); the timetable grids are not touched. */
+section[x-data="admissionsOfficerApplication"] td:empty::after {
+  content: "\2013";
+  content: "\2013" / "";
+  color: var(--pico-muted-color);
+}
+
+/* A document's header is its first line, not Pico's grey strip (the pinned main article >
+   header rule stays). */
+section[x-data="admissionsOfficerApplication"] article > header {
+  padding: 0 0 0.5rem;
+  background: none;
+  border: 0;
+}
+
+/* The row keeps the room below that Pico gives a lone button ([type=button] margin-bottom). */
+section[x-data="admissionsOfficerApplication"] .button-row {
+  margin-bottom: var(--pico-spacing);
+}
+
+/* The applicant's next step (CI-S10): one maroon-edged box; #5f1622 on #fbf3f4 is 11.84 to 1. */
+.next-action {
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--pico-primary);
+  border-radius: var(--ci-radius);
+  background: #fbf3f4;
+}
+
+.next-action strong {
+  font-weight: var(--ci-w-strong);
+  color: var(--pico-primary-hover);
+}
+
+/* The offer's fee lines on this page only, in even figures. */
+section[x-data="applicantApplication"] ul {
+  padding-left: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+section[x-data="applicantApplication"] li {
+  margin-bottom: 0.25rem;
+}
+
+/* ===== SCREEN BLOCK ADM end ===== */
+
+/* ===== SCREEN BLOCK FIN begin (unit WEB-UI-FIN) ===== */
+
+/* CI-S3's labelled rows: the amount and the score are the figures an officer reads first, so
+   they stand out from the other values; a list of reasons keeps to its cell. Each cell's label
+   stays the shared rule's (its column's name, in a quieter voice). */
+.labelled-rows td[data-label="Amount"],
+.labelled-rows td[data-label="Score"] {
+  font-weight: var(--ci-w-strong);
+}
+
+.labelled-rows td ul {
+  margin: 0.25rem 0 0;
+  padding-inline-start: 1.25rem;
+}
+
+/* The opened request follows the list, not another article, so the shared article ~ article
+   line does not reach it: the same line and room above it. (0,1,2) beats main article. */
+section[x-data="financeHeadApprovals"] article {
+  margin-top: 1.5rem;
+  padding-top: var(--ci-space-4);
+  border-top: 1px solid var(--ci-line);
+}
+
+/* The opened request's row: its pinned Open cell (sticky, above the row) would cover the
+   row's outline, so the cell draws the outline's three sides itself and keeps the shared
+   hairline on its left. (0,3,4) beats the shared .scroll-x :is(th, td).actions (0,2,1). */
+section[x-data="financeHeadApprovals"] tbody tr[aria-current="true"] > td.actions {
+  box-shadow:
+    inset 0 2px 0 var(--pico-primary),
+    inset -2px 0 0 var(--pico-primary),
+    inset 0 -2px 0 var(--pico-primary),
+    inset 1px 0 0 var(--ci-line);
+}
+
+/* A fee plan found by a search: its words and its button on one row, a hairline between. */
+ul.results {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--ci-space-4);
+}
+
+ul.results li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin: 0;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--ci-line);
+}
+
+/* (0,1,3), after the shared row-button rule of the same weight: the row's gap spaces it. */
+ul.results li > button {
+  margin: 0;
+}
+
+/* CI-S3's two hints under the amount to allocate read as hints. Their markup is pinned as
+   two bare paragraphs, so they are chosen as the paragraphs of a form with no x-show and
+   no class (on this page exactly those two). */
+section[x-data="accountsOfficerPaymentMatching"] form > p:not([x-show]):not([class]) {
+  color: var(--pico-muted-color);
+  font-size: var(--ci-fs-small);
+}
+
+/* The bank line box takes the arrow keys and J and K: a ring shows when it has the focus
+   from the keyboard. */
+section[x-data="accountsOfficerPaymentMatching"] [tabindex="0"]:focus-visible {
+  outline: 2px solid var(--pico-primary);
+  outline-offset: 2px;
+}
+
+/* ===== SCREEN BLOCK FIN end ===== */
+
+/* ===== SCREEN BLOCK TT begin (unit WEB-UI-TT) ===== */
+
+/* CI-S4: a meeting in the grid is a quiet tile (TT-01). A conflict tints it red with a red edge
+   (the warning sign and the word Conflict stay); the chosen one has a maroon ring. Its text is
+   the cell's: a variable that named itself would be a cycle. */
+button.meeting {
+  --pico-background-color: var(--ci-lane);
+  --pico-border-color: var(--ci-line);
+  --pico-color: inherit;
+  width: 100%;
+  text-align: left;
+  line-height: 1.3;
+  font-weight: 400;
+}
+
+/* The tile sits directly in a grid cell, so (0,2,3) beats the compact row button (0,1,3). */
+main td > button.meeting[type] {
+  margin: 0 0 0.35rem;
+  padding: 0.35rem 0.5rem;
+  font-size: 0.8125rem;
+}
+
+button.meeting:is(:hover, :active, :focus) {
+  --pico-background-color: var(--ci-selected);
+  --pico-border-color: var(--pico-primary);
+  --pico-color: inherit;
+}
+
+button.meeting .title {
+  font-weight: var(--ci-w-strong);
+}
+
+button.meeting.conflict {
+  --pico-background-color: var(--ci-danger-bg);
+  --pico-border-color: var(--ci-danger-ink);
+}
+
+/* Pico draws the focus ring through --pico-box-shadow: it stays the first layer. */
+button.meeting.chosen {
+  box-shadow: var(--pico-box-shadow), inset 0 0 0 2px var(--pico-primary);
+}
+
+/* CI-S5: a teacher's load bar (TT-05): teaching, other duties and free hours, parted by 2 px
+   gaps in a track with a visible edge, and a dark line a little taller than the bar at the
+   limit. The words under the bar carry the numbers. */
+section[x-data="headOfDepartmentWorkload"] {
+  --ci-seg-teaching: #7b1e2e;
+  --ci-seg-duties: #8f857b;
+  --ci-seg-free: #e4e1dc;
+  --ci-limit: #1f1f1f;
+}
+
+section[x-data="headOfDepartmentWorkload"] .bar {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  height: 1.25rem;
+  margin: 0.5rem 0;
+  border: 1px solid var(--ci-control-line);
+  background-color: var(--ci-card);
+}
+
+section[x-data="headOfDepartmentWorkload"] .seg.teaching {
+  background-color: var(--ci-seg-teaching);
+}
+
+section[x-data="headOfDepartmentWorkload"] .seg.duties {
+  background-color: var(--ci-seg-duties);
+}
+
+section[x-data="headOfDepartmentWorkload"] .seg.free {
+  background-color: var(--ci-seg-free);
+}
+
+section[x-data="headOfDepartmentWorkload"] .limit {
+  position: absolute;
+  top: -0.3rem;
+  bottom: -0.3rem;
+  width: 3px;
+  margin-left: -3px;
+  background-color: var(--ci-limit);
+}
+
+/* CI-S5: the Assign button stays on one line in its pinned column, in the open courses and
+   in each proposal's options (TT-03). */
+section[x-data="headOfDepartmentWorkload"] td button {
+  white-space: nowrap;
+  width: auto;
+}
+
+/* CI-S5: Qualified and Above the limit are small tags, each with its word (TT-07). */
+section[x-data="headOfDepartmentWorkload"] mark {
+  padding: 0.1em 0.55em;
+  border-radius: var(--ci-radius-pill);
+  background: var(--ci-ok-bg);
+  color: var(--ci-ok-ink);
+  font-size: var(--ci-fs-small);
+  font-weight: var(--ci-w-strong);
+}
+
+section[x-data="headOfDepartmentWorkload"] td > strong {
+  padding: 0.1em 0.55em;
+  border-radius: var(--ci-radius-pill);
+  background: var(--ci-warn-bg);
+  color: var(--ci-warn-ink);
+  font-size: var(--ci-fs-small);
+  font-weight: var(--ci-w-strong);
+}
+
+/* The three screens: the Term field and its Show button on one row, and the page's own
+   paragraphs at one spacing (TT-08). Each rule names the three screens, so no other page's
+   paragraphs change (a family page's keep their larger spacing, PC7). Pico gives the field and
+   the button the same margin below, so their bottoms meet on the row's line. */
+:is(section[x-data="teacherTimetable"], section[x-data="timetableCoordinatorStudio"], section[x-data="headOfDepartmentWorkload"]) > form:has(> label > input[name="term"]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0 var(--ci-space-4);
+}
+
+:is(section[x-data="teacherTimetable"], section[x-data="timetableCoordinatorStudio"], section[x-data="headOfDepartmentWorkload"]) > form:has(> label > input[name="term"]) > label {
+  flex: 0 1 16rem;
+  margin: 0;
+}
+
+:is(section[x-data="teacherTimetable"], section[x-data="timetableCoordinatorStudio"], section[x-data="headOfDepartmentWorkload"]) > p {
+  margin: 0 0 var(--ci-space-4);
+}
+
+/* CI-S4 grid: tiles and the period's name start at the top of their cells, a day has room
+   for a tile, a period's name stays on one line (TT-12). $= because the studio's name holds the word "table". */
+section[x-data$="CoordinatorStudio"] .scroll-x td {
+  vertical-align: top;
+  min-width: 7.5rem;
+}
+
+section[x-data$="CoordinatorStudio"] .scroll-x th[scope="row"] {
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+/* CI-S4: each conflict is a small box; its pick label is small and muted (TT-13). */
+section[x-data="timetableCoordinatorStudio"] li:has(> label) {
+  list-style: none;
+  margin: 0 0 0.75rem -1.25rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--ci-line);
+  border-radius: var(--ci-radius-sm);
+}
+
+section[x-data="timetableCoordinatorStudio"] li:has(> label) > label {
+  font-size: var(--ci-fs-small);
+  color: var(--pico-muted-color);
+}
+
+/* The teacher's grid: a meeting is the studio's tile, as a block of words (TT-17). */
+span.meeting {
+  display: block;
+  margin: 0 0 0.35rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--ci-line);
+  border-radius: var(--pico-border-radius);
+  background-color: var(--ci-lane);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+
+/* ===== SCREEN BLOCK TT end ===== */
+
+/* ===== SCREEN BLOCK REG begin (unit WEB-UI-REG) ===== */
+/* Staff notices (S1-02): the opened notice follows the list's box, not an article, so the
+   line between articles does not reach it. (0,2,2) beats main article's padding; it sits
+   inside the card, so it is a part of it, not a card. */
+section[x-data="staffNotices"] article[x-data="noticeDetail"] {
+  margin-top: 1.5rem;
+  padding-top: var(--ci-space-4);
+  border-top: 1px solid var(--ci-line);
+}
+
+/* Administration tabs (S1-10, S1-11): a row of words, the open tab maroon and underlined.
+   Pico styles a tab button through variables at up to (0,3,0) (a filled button once it has
+   aria-current), so these rules set real properties and carry [type]: (0,2,4) and (0,3,4).
+   The focus ring stays Pico's (--pico-box-shadow). */
+section[x-data="systemAdminAdministration"] nav {
+  --pico-nav-element-spacing-vertical: 0;
+  --pico-nav-element-spacing-horizontal: 0;
+  margin-bottom: var(--ci-space-4);
+}
+
+section[x-data="systemAdminAdministration"] nav ul {
+  gap: 0.25rem 0.5rem;
+}
+
+section[x-data="systemAdminAdministration"] nav li > button[type] {
+  margin: 0;
+  min-height: 2.75rem;
+  font-size: var(--ci-fs-base);
+  border-color: transparent;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background-color: transparent;
+  color: inherit;
+}
+
+section[x-data="systemAdminAdministration"] nav li > button[type]:hover {
+  border-bottom-color: var(--ci-line-strong);
+}
+
+section[x-data="systemAdminAdministration"] nav li > button[type][aria-current="true"] {
+  border-bottom-color: var(--pico-primary);
+  color: var(--pico-primary);
+  font-weight: var(--ci-w-strong);
+}
+
+/* The registrar's open stage and the guardian's chosen child (S1-10, S1-22): the maroon tint
+   with maroon words and edge. Real colours, because Pico's hover rule turns --pico-color
+   white, which is 1.14 to 1 on the tint. Only these two pages: the studio's tiles also bind
+   aria-pressed. */
+section[x-data="registrarOverview"] button[aria-pressed="true"],
+section[x-data="guardianPortal"] button[aria-pressed="true"] {
+  font-weight: var(--ci-w-strong);
+  background-color: var(--ci-selected);
+  color: var(--pico-primary);
+  border-color: var(--pico-primary);
+}
+
+/* A consent choice on the family pages (S1-13): topic, state and button on one row, the
+   button at its end; the row wraps on a phone. The topic and the state draw no box of their
+   own, so the topic, its colon and the state are one run of text (the template's space after
+   the colon included): a row too long for a phone wraps as a sentence from its left edge,
+   not with the state alone on an indented line. The column gap keeps room before the button. */
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.choice > strong,
+.choice > span {
+  display: contents;
+}
+
+.choice button {
+  margin: 0 0 0 auto;
+}
+
+/* "Change what I receive" is maroon, open or closed: Pico colours a summary through these two
+   variables, and its open rule (0,3,2) would beat a colour set here. */
+section[x-data="guardianPortal"] details,
+section[x-data="studentPortal"] details {
+  --pico-accordion-close-summary-color: var(--pico-primary);
+  --pico-accordion-open-summary-color: var(--pico-primary);
+}
+
+section[x-data="guardianPortal"] details summary,
+section[x-data="studentPortal"] details summary {
+  font-weight: var(--ci-w-strong);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* The fee cards' amounts (S1-15): one row each, the words on the left and the amount on the
+   right, a hairline between rows; the amount still to pay a little larger. (0,2,0) beats the
+   family pages' line length for a paragraph, .plain :is(p, ul, ol). */
+.plain .figure {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  max-width: 30rem;
+  margin-bottom: 0.5rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--ci-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.plain .figure:has(> strong) {
+  font-size: 1.1em;
+}
+
+/* A stage with no application (S1-22) keeps its outline in the quiet colours, so the stages
+   that hold work stand out. Not while hovered or focused: Pico then fills the button maroon
+   and its words must stay white (the muted grey would not read on the fill). */
+section[x-data="registrarOverview"] button.zero:not(:hover, :active, :focus) {
+  --pico-color: var(--pico-muted-color);
+  --pico-border-color: var(--ci-line);
+}
+
+section[x-data="registrarOverview"] button.zero strong {
+  font-weight: 400;
+}
+/* ===== SCREEN BLOCK REG end ===== */
+

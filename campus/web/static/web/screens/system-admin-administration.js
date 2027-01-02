@@ -34,6 +34,17 @@ const ROLES = [
   { value: "system_admin", name: "System admin" },
 ];
 const USER_STATUSES = ["invited", "active", "disabled"];
+// The colour word of each status the page shows (app.css data-tone; the rule in
+// campus/web/CLAUDE.md): the users' statuses and the rules' (the server's SettingStatus);
+// a test pins them, PC10.
+const TONE = {
+  invited: "wait",
+  active: "ok",
+  disabled: "bad",
+  proposed: "wait",
+  approved: "ok",
+  rejected: "bad",
+};
 
 // The master data a CSV file imports, in the order they build on each other (REQ-GEN-11; the
 // kinds the modules register, a test pins them, PC10).
@@ -235,6 +246,11 @@ document.addEventListener("alpine:init", () => {
 
     roleNames(user) {
       return user.roles.map(roleName).join(", ");
+    },
+
+    // A user's status as a colour word: the status only picks a key of the page's own table.
+    tone(user) {
+      return Object.hasOwn(TONE, user.status) ? TONE[user.status] : "";
     },
 
     // The user's own history on the History tab (OQ-5 A, PC4).
@@ -500,6 +516,11 @@ document.addEventListener("alpine:init", () => {
 
     valueLines(row) {
       return plainLines(row.value);
+    },
+
+    // A rule's status as a colour word: the status only picks a key of the page's own table.
+    tone(row) {
+      return Object.hasOwn(TONE, row.status) ? TONE[row.status] : "";
     },
 
     shortTime(text) {

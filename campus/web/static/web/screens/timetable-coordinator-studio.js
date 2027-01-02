@@ -323,10 +323,6 @@ document.addEventListener("alpine:init", () => {
       return lines;
     },
 
-    cardStyle(meeting) {
-      return this.inConflict(meeting) ? { borderLeft: "4px solid var(--pico-del-color)" } : {};
-    },
-
     whenText(meeting) {
       return `${this.dayName(meeting.day)} ${meeting.starts_at.slice(0, 5)}`;
     },

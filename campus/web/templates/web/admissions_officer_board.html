@@ -25,7 +25,7 @@
           <label>Next contact date (optional) <input type="date" x-model="nextContactDate"></label>
           <p x-show="error" x-cloak role="alert" class="error" x-text="error"></p>
           <div x-show="done" x-cloak>
-            <p x-text="done"></p>
+            <p class="done" role="status" x-text="done"></p>
             <template x-for="(line, index) in warnings" :key="index">
               <p x-text="line"></p>
             </template>
@@ -84,7 +84,7 @@
           </label>
           <p x-show="error" x-cloak role="alert" class="error" x-text="error"></p>
           <div x-show="done" x-cloak>
-            <p><span x-text="done"></span> <a x-show="createdNo" :href="openLink()">Open</a></p>
+            <p class="done" role="status"><span x-text="done"></span> <a x-show="createdNo" :href="openLink()">Open</a></p>
             <template x-for="(line, index) in warnings" :key="index">
               <p x-text="line"></p>
             </template>
@@ -98,7 +98,7 @@
 
   <div x-show="state === 'ready'" x-cloak>
     <p x-show="rereadError" x-cloak role="alert" class="error" x-text="rereadError"></p>
-    <form @submit.prevent="apply()">
+    <form class="filters" @submit.prevent="apply()">
       <label>Stage
         <select x-model="stage">
           <option value="">All stages</option>
@@ -138,7 +138,7 @@
                 <p x-text="waiting(item)"></p>
                 <p x-show="nextAction(item)" x-text="nextAction(item)"></p>
                 <p x-show="item.owner_name" x-text="ownerLine(item)"></p>
-                <p x-show="item.recommended">Recommended</p>
+                <p class="tag" x-show="item.recommended">Recommended</p>
                 <p x-show="item.last_reminder_at" x-text="reminderLine(item)"></p>
                 <p><a :href="openLink(item)">Open</a></p>
                 <template x-if="can('applications.edit')">
@@ -153,7 +153,7 @@
                           </template>
                         </fieldset>
                         <p x-show="error" x-cloak role="alert" class="error" x-text="error"></p>
-                        <p x-show="done" x-cloak x-text="done"></p>
+                        <p class="done" role="status" x-show="done" x-cloak x-text="done"></p>
                         <button type="submit" :aria-busy="sending" :disabled="sending">Assign</button>
                       </form>
                     </details>
@@ -165,7 +165,7 @@
                             <textarea rows="2" x-model="note"></textarea>
                           </label>
                           <p x-show="error" x-cloak role="alert" class="error" x-text="error"></p>
-                          <p x-show="done" x-cloak x-text="done"></p>
+                          <p class="done" role="status" x-show="done" x-cloak x-text="done"></p>
                           <button type="submit" :aria-busy="sending" :disabled="sending">Record a reminder</button>
                         </form>
                       </details>

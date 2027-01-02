@@ -16,12 +16,12 @@
   </label>
   {% endif %}
   <label>Email
-    <input name="email" type="email" required autocomplete="username">
+    <input name="email" type="email" required autocomplete="username" :aria-describedby="error ? 'sign-in-error' : null">
   </label>
   <label>Password
-    <input name="password" type="password" required autocomplete="current-password">
+    <input name="password" type="password" required autocomplete="current-password" :aria-describedby="error ? 'sign-in-error' : null">
   </label>
-  <p x-show="error" x-cloak role="alert" class="error" x-text="error"></p>
+  <p x-show="error" x-cloak role="alert" class="error" x-text="error" id="sign-in-error"></p>
   <button type="submit" :aria-busy="sending" :disabled="sending">Sign in</button>
 </form>
 </section>

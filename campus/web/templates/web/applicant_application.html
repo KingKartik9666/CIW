@@ -11,9 +11,9 @@
     <template x-if="application">
       <div>
         <h2>What you need to do next</h2>
-        <p><strong x-text="application.next_action"></strong></p>
+        <p class="next-action"><strong x-text="application.next_action"></strong></p>
         <p x-show="application.last_reminder_at" x-text="reminderLine()"></p>
-        <p>Application <span x-text="application.application_no"></span>: <span x-text="words(application.status)"></span></p>
+        <p>Application <span x-text="application.application_no"></span>: <span class="tag" :data-tone="tone(application)" x-text="words(application.status)"></span></p>
         <p x-show="application.student_no" x-text="enrolledLine()"></p>
         <template x-for="line in reasonLines()" :key="line">
           <p x-text="line"></p>
@@ -34,7 +34,7 @@
         <h2>Your documents</h2>
         <template x-for="doc in application.documents" :key="doc.kind">
           <article x-data="documentRow">
-            <header><strong x-text="words(doc.kind)"></strong>: <span x-text="words(doc.status)"></span></header>
+            <header><strong x-text="words(doc.kind)"></strong>: <span class="tag" :data-tone="tone(doc)" x-text="words(doc.status)"></span></header>
             <p x-show="doc.return_reason" x-text="returnLine(doc)"></p>
             <p x-show="doc.uploaded_at" x-text="'Uploaded ' + time(doc.uploaded_at)"></p>
             <div x-show="doc.id && can('documents.view')">
@@ -46,7 +46,7 @@
               <form @submit.prevent="upload($event, application, doc)">
                 <label>Choose a file <input type="file" name="file"></label>
                 <p x-show="error" role="alert" class="error" x-text="error"></p>
-                <p x-show="done" x-text="done"></p>
+                <p class="done" role="status" x-show="done" x-text="done"></p>
                 <button type="submit" :aria-busy="sending" :disabled="sending" x-text="uploadWords(doc)"></button>
               </form>
             </template>

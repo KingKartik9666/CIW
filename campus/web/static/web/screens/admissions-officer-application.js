@@ -17,6 +17,27 @@ const HAS_ACCOUNT =
   "This guardian already has an account; the system administrator can give its id.";
 const EMAIL_TAKEN = "This email is already used."; // the API's words (a test pins them)
 
+// The colour word of each status the page shows (app.css, data-tone; campus/web/CLAUDE.md):
+// every ApplicationStatus and DocumentStatus value (campus/admissions/domain.py), each to one of
+// the five tone words. The API's status only picks a key; the word is the page's own.
+const TONE = {
+  draft: "info",
+  submitted: "wait",
+  in_review: "wait",
+  eligible: "ok",
+  not_eligible: "bad",
+  offered: "wait",
+  accepted: "ok",
+  enrolled: "ok",
+  withdrawn: "quiet",
+  expired: "quiet",
+  rejected: "bad",
+  missing: "wait",
+  uploaded: "wait",
+  verified: "ok",
+  returned: "bad",
+};
+
 document.addEventListener("alpine:init", () => {
   Alpine.data("admissionsOfficerApplication", () => ({
     ...Campus.part(),
@@ -61,6 +82,12 @@ document.addEventListener("alpine:init", () => {
       if (!text) return "";
       const words = this.words(text);
       return words.charAt(0).toUpperCase() + words.slice(1);
+    },
+
+    // The colour word of an application's or a document's status; "" for a status the table
+    // does not hold (an inherited key such as "constructor" too).
+    tone(item) {
+      return Object.hasOwn(TONE, item.status) ? TONE[item.status] : "";
     },
 
     time(text) {

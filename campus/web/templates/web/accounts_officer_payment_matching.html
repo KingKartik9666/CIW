@@ -11,9 +11,9 @@
     <details>
       <summary>Import a bank statement</summary>
       <form x-data="statementImport" @submit.prevent="submit($event)">
-        <p x-show="accounts.state === 'loading'" aria-busy="true">Loading the bank accounts</p>
+        <p x-show="accounts.state === 'loading'" aria-busy="true" class="state">Loading the bank accounts</p>
         <p x-show="accounts.state === 'error'" role="alert" class="error" x-text="accounts.error"></p>
-        <p x-show="accounts.state === 'empty'">No bank account is set up.</p>
+        <p x-show="accounts.state === 'empty'" class="state">No bank account is set up.</p>
         <label>Bank account
           <select name="bank_account_id" required>
             <template x-for="(account, index) in accounts.items" :key="account.id">
@@ -26,10 +26,10 @@
         </label>
         <label>Opening balance <input name="opening_balance" inputmode="decimal" required></label>
         <label>Closing balance <input name="closing_balance" inputmode="decimal" required></label>
-        <p x-show="running" aria-busy="true">Scoring the statement lines</p>
+        <p x-show="running" aria-busy="true" class="state">Scoring the statement lines</p>
         <p x-show="note" x-text="note"></p>
         <p x-show="error" role="alert" class="error" x-text="error"></p>
-        <p x-show="done" x-text="done"></p>
+        <p class="done" role="status" x-show="done" x-text="done"></p>
         <button type="submit" :aria-busy="sending" :disabled="sending">Import</button>
         <button type="button" class="secondary" x-show="jobId" :disabled="sending" @click="check()">Check again</button>
       </form>
@@ -38,12 +38,12 @@
 
   <div x-show="act.error || act.done" x-cloak>
     <p x-show="act.error && !selected" role="alert" class="error" x-text="act.error"></p>
-    <p x-show="act.done" x-text="act.done"></p>
+    <p class="done" role="status" x-show="act.done" x-text="act.done"></p>
     <div x-show="enrolment.planId">
-      <p x-show="enrolment.state === 'loading'" aria-busy="true">Reading the enrolment</p>
+      <p x-show="enrolment.state === 'loading'" aria-busy="true" class="state">Reading the enrolment</p>
       <p x-show="enrolment.state === 'error'" role="alert" class="error" x-text="enrolment.error"></p>
       <p x-show="enrolment.state === 'ready'" x-text="enrolment.text"></p>
-      <button type="button" @click="checkEnrolment()" :disabled="enrolment.state === 'loading'">Check again</button>
+      <button type="button" class="secondary" @click="checkEnrolment()" :disabled="enrolment.state === 'loading'">Check again</button>
     </div>
   </div>
 
@@ -54,7 +54,7 @@
     <div style="flex: 1 1 18rem; min-width: 0">
       <h2>Bank lines</h2>
       <form @submit.prevent="show()">
-        <fieldset>
+        <fieldset class="filters">
           <label>Date from <input type="date" name="value_date_from" x-model="filters.value_date_from"></label>
           <label>Date to <input type="date" name="value_date_to" x-model="filters.value_date_to"></label>
           <label>Amount at least <input name="amount_min" inputmode="decimal" x-model="filters.amount_min"></label>
@@ -62,11 +62,11 @@
           <label>Score at least <input type="number" name="min_score" x-model="filters.min_score"></label>
           <label>Age at least (days) <input type="number" name="age_min" x-model="filters.age_min"></label>
         </fieldset>
-        <button type="submit" :disabled="state === 'loading'">Show</button>
+        <button type="submit" class="secondary" :disabled="state === 'loading'">Show</button>
       </form>
 
       {% include "web/states.html" with loading="Loading the bank lines" %}
-      <p x-show="state === 'empty'" x-cloak x-text="emptyText()"></p>
+      <p x-show="state === 'empty'" x-cloak x-text="emptyText()" class="state"></p>
 
       <div x-show="state === 'ready'" x-cloak>
         <p>Open a line to see its candidates. With the table chosen, the arrow keys or J and K open the next or the previous line.</p>
@@ -89,13 +89,13 @@
             <tbody role="rowgroup">
               <template x-for="line in lines" :key="line.id">
                 <tr role="row" :aria-current="selected === line">
-                  <td data-label="Line" role="cell"><button type="button" @click="select(line)">Open</button></td>
+                  <td data-label="Line" role="cell"><button type="button" class="secondary" @click="select(line)">Open</button></td>
                   <td data-label="Value date" role="cell" x-text="line.value_date"></td>
                   <td data-label="Amount" role="cell" x-text="amountText(line)"></td>
                   <td data-label="Narration" role="cell" x-text="line.narration"></td>
                   <td data-label="Payer" role="cell" x-text="line.payer_name"></td>
                   <td data-label="Bank reference" role="cell" x-text="line.bank_reference"></td>
-                  <td data-label="Status" role="cell" x-text="statusText(line)"></td>
+                  <td class="status" :data-tone="tone(line)" data-label="Status" role="cell" x-text="statusText(line)"></td>
                   <td data-label="Note" role="cell" x-text="line.note"></td>
                   <td data-label="Age (days)" role="cell" x-text="line.age_days"></td>
                   <td data-label="Top score" role="cell" x-text="line.top_score ?? 'No candidate'"></td>
@@ -104,7 +104,7 @@
             </tbody>
           </table>
         </div>
-        <button type="button" x-show="next" @click="more()">Show more</button>
+        <button type="button" class="secondary" x-show="next" @click="more()">Show more</button>
       </div>
     </div>
 
@@ -113,9 +113,9 @@
       <p x-show="!selected">Open a bank line to see its candidates with their reasons.</p>
       <div x-show="selected" x-cloak>
         <p x-text="selectedText()"></p>
-        <p x-show="candidates.state === 'loading'" aria-busy="true">Loading the candidates</p>
+        <p x-show="candidates.state === 'loading'" aria-busy="true" class="state">Loading the candidates</p>
         <p x-show="candidates.state === 'error'" role="alert" class="error" x-text="candidates.error"></p>
-        <p x-show="candidates.state === 'empty'">No candidate for this line. Use Search student.</p>
+        <p x-show="candidates.state === 'empty'" class="state">No candidate for this line. Use Search student.</p>
         <div x-show="candidates.state === 'ready'" class="scroll-x">
           <table class="labelled-rows" role="table" style="min-width: 0">
             <thead role="rowgroup">
@@ -133,8 +133,8 @@
             </thead>
             <tbody role="rowgroup">
               <template x-for="candidate in candidates.items" :key="candidate.fee_plan_id">
-                <tr role="row">
-                  <td data-label="Plan" role="cell"><button type="button" @click="choose(candidate)">Show plan</button></td>
+                <tr role="row" :aria-current="target?.instalment_id === candidate.instalment_id">
+                  <td data-label="Plan" role="cell"><button type="button" class="secondary" @click="choose(candidate)">Show plan</button></td>
                   <td data-label="Rank" role="cell" x-text="candidate.rank"></td>
                   <td data-label="Application" role="cell" x-text="candidate.application_no"></td>
                   <td data-label="Payer name" role="cell" x-text="candidate.payer_name"></td>
@@ -160,21 +160,21 @@
           <label>Name, application number or student number
             <input name="q" maxlength="100" x-model="search.q">
           </label>
-          <button type="submit" :disabled="search.state === 'loading'">Search student</button>
+          <button type="submit" class="secondary" :disabled="search.state === 'loading'">Search student</button>
         </form>
-        <p x-show="search.state === 'loading'" aria-busy="true">Searching the fee plans</p>
+        <p x-show="search.state === 'loading'" aria-busy="true" class="state">Searching the fee plans</p>
         <p x-show="search.state === 'error'" role="alert" class="error" x-text="search.error"></p>
-        <p x-show="search.state === 'empty'">No fee plan matches.</p>
+        <p x-show="search.state === 'empty'" class="state">No fee plan matches.</p>
         <div x-show="search.state === 'ready'">
-          <ul>
+          <ul class="results">
             <template x-for="found in search.items" :key="found.fee_plan_id">
               <li>
                 <span x-text="foundText(found)"></span>
-                <button type="button" @click="openFound(found)">Show plan</button>
+                <button type="button" class="secondary" @click="openFound(found)">Show plan</button>
               </li>
             </template>
           </ul>
-          <button type="button" x-show="search.next" @click="findMore()">Show more</button>
+          <button type="button" class="secondary" x-show="search.next" @click="findMore()">Show more</button>
         </div>
       </div>
     </div>
@@ -183,9 +183,9 @@
       <h2>Fee plan</h2>
       <p x-show="!selected">Open a bank line, then choose a candidate or use Search student.</p>
       <div x-show="selected" x-cloak>
-        <p x-show="plan.state === 'loading'" aria-busy="true">Loading the fee plan</p>
+        <p x-show="plan.state === 'loading'" aria-busy="true" class="state">Loading the fee plan</p>
         <p x-show="plan.state === 'error'" role="alert" class="error" x-text="plan.error"></p>
-        <p x-show="plan.state === 'empty'">No fee plan is shown. Choose a candidate or use Search student.</p>
+        <p x-show="plan.state === 'empty'" class="state">No fee plan is shown. Choose a candidate or use Search student.</p>
         <template x-if="plan.state === 'ready' && plan.item">
           <div>
             <p x-text="planText()"></p>
@@ -212,16 +212,16 @@
                 </thead>
                 <tbody role="rowgroup">
                   <template x-for="instalment in plan.item.instalments" :key="instalment.id">
-                    <tr role="row">
+                    <tr role="row" :aria-current="target?.instalment_id === instalment.id">
                       <td data-label="Match to" role="cell" x-show="can.edit">
-                        <button type="button" @click="pick(instalment)">Choose this instalment</button>
+                        <button type="button" class="secondary" @click="pick(instalment)">Choose this instalment</button>
                         <button type="button" class="secondary" @click="addInstalment(instalment)">Add to split</button>
                       </td>
                       <td data-label="Instalment" role="cell" x-text="instalment.number"></td>
                       <td data-label="Amount" role="cell" x-text="rupees(instalment.amount)"></td>
                       <td data-label="Still due" role="cell" x-text="rupees(instalment.amount_due)"></td>
                       <td data-label="Due date" role="cell" x-text="instalment.due_date"></td>
-                      <td data-label="Status" role="cell" x-text="statusText(instalment)"></td>
+                      <td class="status" :data-tone="tone(instalment)" data-label="Status" role="cell" x-text="statusText(instalment)"></td>
                     </tr>
                   </template>
                 </tbody>
@@ -229,11 +229,11 @@
             </div>
             <button type="button" class="secondary" x-show="can.edit" @click="addCredit()">Add credit on the student's account to split</button>
 
-            <button type="button" x-show="can.contact" @click="showContact()">Show guardian contact</button>
+            <button type="button" class="secondary" x-show="can.contact" @click="showContact()">Show guardian contact</button>
             <div x-show="contact.open">
-              <p x-show="contact.state === 'loading'" aria-busy="true">Loading the guardian's contact</p>
+              <p x-show="contact.state === 'loading'" aria-busy="true" class="state">Loading the guardian's contact</p>
               <p x-show="contact.state === 'error'" role="alert" class="error" x-text="contact.error"></p>
-              <p x-show="contact.state === 'empty'">No guardian is linked to this application.</p>
+              <p x-show="contact.state === 'empty'" class="state">No guardian is linked to this application.</p>
               <ul x-show="contact.state === 'ready'">
                 <template x-for="(guardian, index) in contact.guardians" :key="index">
                   <li>
@@ -276,9 +276,9 @@
             <button type="button" :aria-busy="act.sending" :disabled="act.sending || parts.length === 0" @click="split()">Split</button>
 
             <h4>Other actions</h4>
-            <button type="button" :disabled="act.sending" @click="notAFee()">Not a fee</button>
-            <button type="button" :disabled="act.sending" @click="askGuardian()">Ask guardian</button>
-            <button type="button" :disabled="act.sending" @click="noteReply()">Note the guardian's reply</button>
+            <button type="button" class="secondary" :disabled="act.sending" @click="notAFee()">Not a fee</button>
+            <button type="button" class="secondary" :disabled="act.sending" @click="askGuardian()">Ask guardian</button>
+            <button type="button" class="secondary" :disabled="act.sending" @click="noteReply()">Note the guardian's reply</button>
             <p x-show="act.error" role="alert" class="error" x-text="act.error"></p>
           </form>
         </template>

@@ -1,5 +1,5 @@
 {# The loading, error and empty states of the enclosing x-data part (campus/web/CLAUDE.md). #}
 {# Use: {% include "web/states.html" with loading="Loading ..." empty="No ... yet" %} #}
-<p x-show="state === 'loading'" x-cloak aria-busy="true">{{ loading }}</p>
+<p x-show="state === 'loading'" x-cloak aria-busy="true" class="state">{{ loading }}</p>
 <p x-show="state === 'error'" x-cloak role="alert" class="error" x-text="error"></p>
-<p x-show="state === 'empty'" x-cloak>{{ empty }}</p>
+<p x-show="state === 'empty'" x-cloak class="state">{{ empty }}</p>

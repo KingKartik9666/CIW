@@ -15,6 +15,21 @@ const STAGES = [
 ];
 const PAGE_SIZE = 100; // PC9
 const APPLICATION_PAGE = "/app/admissions-officer/application"; // CI-S2, opened with ?no=
+// The colour word of each application status the lists show (app.css data-tone; the rule in
+// campus/web/CLAUDE.md): every status of the server (REQ-ADM-11; a test pins them, PC10).
+const TONE = {
+  draft: "quiet",
+  submitted: "wait",
+  in_review: "wait",
+  eligible: "ok",
+  not_eligible: "bad",
+  offered: "wait",
+  accepted: "ok",
+  enrolled: "ok",
+  withdrawn: "quiet",
+  expired: "quiet",
+  rejected: "bad",
+};
 
 // A part of the page: its states (loading, ready, empty, error), the title it gives when it
 // fails, and since when it has failed (W-16).
@@ -258,6 +273,11 @@ document.addEventListener("alpine:init", () => {
     statusWords(status) {
       const words = status.replaceAll("_", " ");
       return words.charAt(0).toUpperCase() + words.slice(1);
+    },
+
+    // The status's colour word: the status only picks a key of the page's own table.
+    tone(row) {
+      return Object.hasOwn(TONE, row.status) ? TONE[row.status] : "";
     },
 
     // "Open": the application page, where the offer is decided (D-07, OQ-2).

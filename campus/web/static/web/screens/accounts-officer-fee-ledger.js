@@ -24,6 +24,24 @@ const STATUS_WORDS = {
   rejected: "Rejected",
 };
 
+// The colour word of each status (app.css, data-tone): one of ok, wait, bad, info, quiet.
+// The status only picks a key of this table, so no API value reaches an attribute
+// (campus/web/CLAUDE.md). test_ui_fin.py pins the keys to the same server statuses as STATUS_WORDS.
+const TONE = {
+  imported: "wait",
+  matched: "ok",
+  receipted: "ok",
+  in_queue: "wait",
+  waiting_for_guardian: "wait",
+  not_a_fee: "quiet",
+  reversed: "bad",
+  open: "wait",
+  paid: "ok",
+  requested: "wait",
+  approved: "ok",
+  rejected: "bad",
+};
+
 document.addEventListener("alpine:init", () => {
   Alpine.data("accountsOfficerFeeLedger", () => ({
     ...Campus.part(), // the plan opened, with its ledger once the student is enrolled
@@ -203,6 +221,11 @@ document.addEventListener("alpine:init", () => {
 
     statusText(payment) {
       return STATUS_WORDS[payment.status] ?? payment.status;
+    },
+
+    // A status's colour word from TONE; "" for a status the table does not hold.
+    tone(item) {
+      return Object.hasOwn(TONE, item.status) ? TONE[item.status] : "";
     },
 
     rupees(text) {

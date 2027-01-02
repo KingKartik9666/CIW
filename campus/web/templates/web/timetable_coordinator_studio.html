@@ -19,7 +19,7 @@
   </p>
   {# The words of every action of the coordinator, also while the term has no version. #}
   <p x-show="action.error" x-cloak role="alert" class="error" x-text="action.error"></p>
-  <p x-show="action.done" x-cloak aria-live="polite" x-text="action.done"></p>
+  <p class="done" x-show="action.done" x-cloak aria-live="polite" x-text="action.done"></p>
 
   {% include "web/states.html" with loading="Loading the timetable versions" empty="No timetable version exists for this term yet." %}
 
@@ -34,19 +34,19 @@
             </template>
           </select>
         </label>
-        <button type="button" x-show="versionsCursor !== null" :disabled="action.sending" @click="moreVersions()">Show more</button>
-        <p x-show="noteText()" x-text="noteText()"></p>
-        <p x-show="waitingText()" x-text="waitingText()"></p>
+        <button type="button" class="secondary" x-show="versionsCursor !== null" :disabled="action.sending" @click="moreVersions()">Show more</button>
+        <p class="note" x-show="noteText()" x-text="noteText()"></p>
+        <p class="note" x-show="waitingText()" x-text="waitingText()"></p>
         <p x-show="!can.publish">Only the registrar can publish.</p>
 
         <div x-show="can.edit">
-          <button type="button" :disabled="action.sending" @click="check()">Check</button>
-          <button type="button" :disabled="action.sending" :aria-busy="action.sending" @click="generate()">Generate</button>
+          <button type="button" class="secondary" :disabled="action.sending" @click="check()">Check</button>
+          <button type="button" class="secondary" :disabled="action.sending" :aria-busy="action.sending" @click="generate()">Generate</button>
           <button type="button" :disabled="action.sending" @click="submit()">Submit</button>
         </div>
         <p x-show="job.text" aria-live="polite" x-text="job.text"></p>
         <p x-show="job.note" x-text="job.note"></p>
-        <button type="button" x-show="job.id !== ''" @click="checkAgain()">Check again</button>
+        <button type="button" class="secondary" x-show="job.id !== ''" @click="checkAgain()">Check again</button>
         <ul x-show="unplaced.length > 0">
           <template x-for="(item, index) in unplaced" :key="index">
             <li x-text="unplacedText(item)"></li>
@@ -95,10 +95,10 @@
                       <template x-for="day in days()" :key="day">
                         <td style="padding: 0.25rem">
                           <template x-for="meeting in cell(day, period)" :key="meeting.id">
-                            <button type="button" class="meeting" style="width: 100%; padding: 0.25rem; text-align: left; font-size: 0.85rem" :style="cardStyle(meeting)" @click="choose(meeting)">
+                            <button type="button" class="meeting" :class="{conflict: inConflict(meeting), chosen: chosen !== null && chosen.id === meeting.id}" :aria-pressed="chosen !== null && chosen.id === meeting.id" @click="choose(meeting)">
                               <span x-show="inConflict(meeting)" aria-hidden="true">&#9888;</span>
                               <template x-for="(line, index) in cardLines(meeting)" :key="index">
-                                <span style="display: block" x-text="line"></span>
+                                <span style="display: block" :class="{title: index === 0}" x-text="line"></span>
                               </template>
                             </button>
                           </template>
@@ -126,53 +126,55 @@
                 <div x-show="can.edit">
                   <button type="button" :disabled="action.sending" @click="setLock()" x-text="lockLabel()"></button>
                   <h3>Possible cells</h3>
-                  <p x-show="cellsPart.state === 'loading'" aria-busy="true">Looking for places</p>
+                  <p x-show="cellsPart.state === 'loading'" aria-busy="true" class="state">Looking for places</p>
                   <p x-show="cellsPart.state === 'error'" role="alert" class="error" x-text="cellsPart.error"></p>
-                  <p x-show="cellsPart.state === 'empty'">No cell is allowed for this meeting.</p>
+                  <p x-show="cellsPart.state === 'empty'" class="state">No cell is allowed for this meeting.</p>
                   <ul x-show="cellsPart.state === 'ready'">
                     <template x-for="(cell, index) in cells" :key="index">
                       <li>
                         <span x-text="cellText(cell)"></span>
-                        <button type="button" :disabled="action.sending" @click="move(cell)">Move here</button>
+                        <button type="button" class="secondary" :disabled="action.sending" @click="move(cell)">Move here</button>
                       </li>
                     </template>
                   </ul>
                 </div>
-                <button type="button" @click="closePanel()">Close</button>
+                <button type="button" class="secondary" @click="closePanel()">Close</button>
               </article>
             </template>
 
-            <h2>Conflicts</h2>
-            <p x-show="conflicts.length === 0">No conflicts are recorded for this version.</p>
-            <ul>
-              <template x-for="(conflict, index) in conflicts" :key="index">
-                <li>
-                  <label x-show="can.edit">
-                    <input type="checkbox" name="pick" :checked="isPicked(index)" @change="togglePick(index)">
-                    Pick for the repair
-                  </label>
-                  <strong x-text="conflictText(conflict)"></strong>
-                  <ul>
-                    <template x-for="(name, place) in conflictMeetings(conflict)" :key="place">
-                      <li x-text="name"></li>
-                    </template>
-                  </ul>
-                </li>
+            <section>
+              <h2>Conflicts</h2>
+              <p x-show="conflicts.length === 0">No conflicts are recorded for this version.</p>
+              <ul>
+                <template x-for="(conflict, index) in conflicts" :key="index">
+                  <li>
+                    <label x-show="can.edit">
+                      <input type="checkbox" name="pick" :checked="isPicked(index)" @change="togglePick(index)">
+                      Pick for the repair
+                    </label>
+                    <strong x-text="conflictText(conflict)"></strong>
+                    <ul>
+                      <template x-for="(name, place) in conflictMeetings(conflict)" :key="place">
+                        <li x-text="name"></li>
+                      </template>
+                    </ul>
+                  </li>
+                </template>
+              </ul>
+              <form x-show="can.edit" @submit.prevent="repair()">
+                <label>
+                  <input type="checkbox" name="allow_split" x-model="allowSplit">
+                  Allow splitting a section into laboratory groups
+                </label>
+                <label>Maximum changes (blank: no maximum)
+                  <input type="number" name="max_changes" min="0" x-model="maxChanges">
+                </label>
+                <button type="submit" :disabled="action.sending || picked.length === 0">Repair selected</button>
+              </form>
+              <template x-for="(problem, index) in problems" :key="index">
+                <p x-text="problemText(problem)"></p>
               </template>
-            </ul>
-            <form x-show="can.edit" @submit.prevent="repair()">
-              <label>
-                <input type="checkbox" name="allow_split" x-model="allowSplit">
-                Allow splitting a section into laboratory groups
-              </label>
-              <label>Maximum changes (blank: no maximum)
-                <input type="number" name="max_changes" min="0" x-model="maxChanges">
-              </label>
-              <button type="submit" :disabled="action.sending || picked.length === 0">Repair selected</button>
-            </form>
-            <template x-for="(problem, index) in problems" :key="index">
-              <p x-text="problemText(problem)"></p>
-            </template>
+            </section>
 
             <section x-show="can.publish">
               <h2>Registrar's decision</h2>
@@ -182,44 +184,46 @@
                   <textarea name="note" rows="2" x-model="note"></textarea>
                 </label>
                 <button type="button" :disabled="decision.sending" @click="decide('approve')">Approve</button>
-                <button type="button" :disabled="decision.sending" @click="decide('reject')">Reject</button>
+                <button type="button" class="secondary" :disabled="decision.sending" @click="decide('reject')">Reject</button>
               </div>
               <p x-show="decision.error" role="alert" class="error" x-text="decision.error"></p>
-              <p x-show="decision.done" x-text="decision.done"></p>
+              <p class="done" role="status" x-show="decision.done" x-text="decision.done"></p>
               <p x-show="noticesLink !== ''">Published. <a :href="noticesLink">Open Staff notices</a> to see the prepared notice.</p>
             </section>
 
-            <h2>Change list</h2>
-            <label>Compare with
-              <select name="compare_with" @change="pickCompare($event.target.value)">
-                <option value="" :selected="compareWith === ''">The baseline</option>
-                <template x-for="(item, index) in compareChoices()" :key="item.id">
-                  <option :value="index" :selected="item.id === compareWith" x-text="versionChoice(item)"></option>
-                </template>
-              </select>
-            </label>
-            <button type="button" :disabled="comparePart.state === 'loading'" @click="compare()">Compare versions</button>
-            <p x-show="comparePart.state === 'loading'" aria-busy="true">Comparing versions</p>
-            <p x-show="comparePart.state === 'error'" role="alert" class="error" x-text="comparePart.error"></p>
-            <template x-if="comparison !== null">
-              <div>
-                <p x-text="comparedText()"></p>
-                <p x-text="changedText()"></p>
-                <p x-show="comparePart.state === 'empty'">No meeting differs.</p>
-                <h3>Before (removed)</h3>
-                <ul>
-                  <template x-for="meeting in comparison.removed" :key="meeting.id">
-                    <li x-text="changeLine(meeting)"></li>
+            <section>
+              <h2>Change list</h2>
+              <label>Compare with
+                <select name="compare_with" @change="pickCompare($event.target.value)">
+                  <option value="" :selected="compareWith === ''">The baseline</option>
+                  <template x-for="(item, index) in compareChoices()" :key="item.id">
+                    <option :value="index" :selected="item.id === compareWith" x-text="versionChoice(item)"></option>
                   </template>
-                </ul>
-                <h3>After (added)</h3>
-                <ul>
-                  <template x-for="meeting in comparison.added" :key="meeting.id">
-                    <li x-text="changeLine(meeting)"></li>
-                  </template>
-                </ul>
-              </div>
-            </template>
+                </select>
+              </label>
+              <button type="button" :disabled="comparePart.state === 'loading'" @click="compare()">Compare versions</button>
+              <p x-show="comparePart.state === 'loading'" aria-busy="true" class="state">Comparing versions</p>
+              <p x-show="comparePart.state === 'error'" role="alert" class="error" x-text="comparePart.error"></p>
+              <template x-if="comparison !== null">
+                <div>
+                  <p x-text="comparedText()"></p>
+                  <p x-text="changedText()"></p>
+                  <p x-show="comparePart.state === 'empty'" class="state">No meeting differs.</p>
+                  <h3>Before (removed)</h3>
+                  <ul>
+                    <template x-for="meeting in comparison.removed" :key="meeting.id">
+                      <li x-text="changeLine(meeting)"></li>
+                    </template>
+                  </ul>
+                  <h3>After (added)</h3>
+                  <ul>
+                    <template x-for="meeting in comparison.added" :key="meeting.id">
+                      <li x-text="changeLine(meeting)"></li>
+                    </template>
+                  </ul>
+                </div>
+              </template>
+            </section>
           </div>
         </div>
       </div>

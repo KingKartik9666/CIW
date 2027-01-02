@@ -20,6 +20,22 @@ const STATUS_NAMES = {
   sending: "Sending",
   sent: "Sent",
 };
+// The colour word of each status the page shows (app.css data-tone; the rule in
+// campus/web/CLAUDE.md): the notices' statuses and the deliveries' (REQ-COM-05); a test pins
+// them to the server's, PC10. A failed email is retried and reads "Email delayed": it waits.
+const TONE = {
+  draft: "quiet",
+  pending_approval: "wait",
+  approved: "ok",
+  rejected: "bad",
+  sending: "info",
+  sent: "ok",
+  queued: "wait",
+  skipped_link: "quiet",
+  skipped_consent: "quiet",
+  held: "wait",
+  failed: "wait",
+};
 // Who receives a delivery (D-25, D-42) in plain words; a test pins the kinds to the server's.
 const RECIPIENT_NAMES = {
   guardian: "Guardian",
@@ -124,6 +140,11 @@ document.addEventListener("alpine:init", () => {
       return STATUS_NAMES[notice.status] || notice.status;
     },
 
+    // A notice's status as a colour word: the status only picks a key of the page's own table.
+    tone(notice) {
+      return Object.hasOwn(TONE, notice.status) ? TONE[notice.status] : "";
+    },
+
     topicName(notice) {
       return topicWords(notice.topic);
     },
@@ -181,6 +202,11 @@ document.addEventListener("alpine:init", () => {
 
     deliveryName(delivery) {
       return DELIVERY_NAMES[delivery.status] ?? delivery.shown;
+    },
+
+    // A delivery's status as a colour word, from the same table.
+    tone(delivery) {
+      return Object.hasOwn(TONE, delivery.status) ? TONE[delivery.status] : "";
     },
 
     // A reason that only repeats the status shows nothing: "What happened" says it (D03).

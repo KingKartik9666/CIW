@@ -12,7 +12,7 @@
     <div x-show="several()">
       <p>Choose a child:</p>
       <template x-for="child in children" :key="child.student_id">
-        <button type="button" @click="choose(child)" x-text="child.full_name"></button>
+        <button type="button" class="outline" :aria-pressed="chosen !== null && chosen.student_id === child.student_id" @click="choose(child)" x-text="child.full_name"></button>
       </template>
     </div>
 
@@ -24,7 +24,7 @@
     </template>
 
     <div x-data="guardianChild" @child-chosen.window="load($event.detail)" @consent-saved="reload()">
-      <p x-show="state === 'error'" x-cloak>We cannot show fees at the moment. Please try again later</p>
+      <p x-show="state === 'error'" x-cloak role="alert" class="error">We cannot show fees at the moment. Please try again later</p>
       {% include "web/states.html" with loading="Loading the cards" %}
       <div x-show="state === 'ready'" x-cloak>
         <template x-if="page">
@@ -35,8 +35,8 @@
               <p x-show="page.fees === null" x-text="feesNote()"></p>
               <template x-if="page.fees">
                 <div>
-                  <p>Still to pay: <strong x-text="money(page.fees.balance)"></strong></p>
-                  <p>Fees after scholarship: <span x-text="money(page.fees.payable)"></span></p>
+                  <p class="figure">Still to pay: <strong x-text="money(page.fees.balance)"></strong></p>
+                  <p class="figure">Fees after scholarship: <span x-text="money(page.fees.payable)"></span></p>
                   <h4>Instalments</h4>
                   <ul>
                     <template x-for="instalment in page.fees.instalments" :key="instalment.id">
@@ -85,14 +85,14 @@
               </div>
               <div x-data="guardianChoices">
                 <template x-for="consent in page.consents" :key="consent.topic">
-                  <p>
+                  <p class="choice">
                     <strong x-text="topicName(consent.topic)"></strong>:
                     <span x-text="stateName(consent)"></span>
-                    <button type="button" :disabled="sending" @click="toggle(page.link_id, consent)" x-text="buttonName(consent)"></button>
+                    <button type="button" :class="consent.granted ? 'secondary' : ''" :disabled="sending" @click="toggle(page.link_id, consent)" x-text="buttonName(consent)"></button>
                   </p>
                 </template>
                 <p x-show="error" x-cloak role="alert" class="error" x-text="error"></p>
-                <p x-show="done" x-cloak x-text="done"></p>
+                <p class="done" role="status" x-show="done" x-cloak x-text="done"></p>
               </div>
             </details>
           </div>
@@ -113,7 +113,7 @@
           <p x-text="item.body"></p>
         </div>
       </template>
-      <button type="button" x-show="next !== null" @click="more()">Show more</button>
+      <button type="button" class="secondary" x-show="next !== null" @click="more()">Show more</button>
     </div>
   </article>
 </section>
